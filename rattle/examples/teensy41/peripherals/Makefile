@@ -7,7 +7,7 @@ RT := $(RATTLE_HOME)/bin/rattle
 LIB := $(RATTLE_HOME)/lib
 ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
-GEN := pac.py native.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
+GEN := pac.py native.py gpio_lower.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
 all: out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
@@ -97,5 +97,8 @@ gpio-test: out/gpio.hex out/gpio_fast.hex
 SDK ?= $(abspath ../.sdk)
 .PHONY: gpio-compare
 gpio-compare: out/gpio_fast.o
-	$(SDK)/tools/arm/bin/arm-none-eabi-g++ -O2 -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu++17 -fno-exceptions -fno-rtti -D__IMXRT1062__ -DARDUINO_TEENSY41 -DTEENSYDUINO=160 -DARDUINO=10819 -DF_CPU=600000000 -DUSB_SERIAL -DLAYOUT_US_ENGLISH -I$(SDK)/avr/cores/teensy4 -c gpio_control.cpp -o out/gpio_control.o
+	$(CROSS)as $(ASFLAGS) -o out/gpio_compact.o gpio_compact.s
+	for opt in O2 O3 Os; do \
+		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -ffunction-sections -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu++17 -fno-exceptions -fno-rtti -D__IMXRT1062__ -DARDUINO_TEENSY41 -DTEENSYDUINO=162 -DARDUINO=10819 -DF_CPU=600000000 -DUSB_SERIAL -DLAYOUT_US_ENGLISH -I$(SDK)/avr/cores/teensy4 -c gpio_control.cpp -o out/gpio_control_$$opt.o || exit 1; \
+	done
 	python3 gpio_compare.py $(SDK)/avr/cores/teensy4/core_pins.h

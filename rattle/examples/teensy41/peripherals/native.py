@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lower import Reader, checksum
+from gpio_lower import checked
 
 HOME = Path(os.environ.get('RATTLE_HOME', '../.sdk/rattle')).resolve()
 CROSS = os.environ.get('CROSS', 'arm-none-eabi-')
@@ -271,9 +272,11 @@ def build(path, source, permissions, base, fold_gpio=True):
                 store = constant_store(fn, funcs, permissions)
                 if store is not None:
                     addr, mask = store
-                    body = [f'.section .text.{name},"ax"', f'.global {name}', '.thumb_func',
-                            name+':', f'ldr r0, ={addr}', f'ldr r1, ={mask}', 'str r1, [r0]',
-                            'dsb', 'bx lr', f'.size {name}, .-{name}', '.ltorg']
+                    body = [f'.section .text.{name},"ax"', '.balign 4', f'.global {name}',
+                            '.thumb_func', name+':', 'ldrd r0, r1, 1f', 'str r1, [r0]',
+                            'dsb', 'bx lr', f'.size {name}, .-{name}', f'1: .word {addr}, {mask}']
+            if fold_gpio and re.fullmatch(r'pin[0-9]+_(read|write)', name):
+                body = checked(name, fn, funcs, permissions) or body
             code.extend(body)
     asm = path.with_suffix('.s')
     asm.write_text('\n'.join(code)+'\n')

@@ -19,9 +19,10 @@ blink = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(blink)
 
 
-def run(objects, entry, pages):
-    dest = OUT/'test.elf'
-    subprocess.run([CROSS+'ld', '-Ttext=0x100000', '-e', entry, '-o', dest, *objects], check=True)
+def run(objects, entry, pages, isolated=False):
+    dest = OUT/('measure.elf' if isolated else 'test.elf')
+    options = ['--gc-sections'] if isolated else []
+    subprocess.run([CROSS+'ld', *options, '-Ttext=0x100000', '-e', entry, '-o', dest, *objects], check=True)
     with dest.open('rb') as stream:
         elf = ELFFile(stream)
         text = elf.get_section_by_name('.text').data()

@@ -44,6 +44,8 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 - [ ] H05. Verificar convivencia entre I²S, Ethernet y SDIO bajo carga. Medir pérdidas, latencia, uso de RAM, conflictos de DMA, reloj y caché.
 - [x] G01. Probar apertura, operación, errores, interrupciones y cierre de GPIO en [emulación](results/gpio.json). Contrastar las rutas y el [costo del toggle](results/gpio_compare.json) con Teensyduino.
 - [ ] G02. Arbitrar las IRQ compartidas y relojes entre usuarios. Validar ambos bancos, modos eléctricos y latencia en la placa según la [ficha GPIO](peripherals/GPIO.md).
+- [x] G03. Reducir instrucciones de lectura, escritura e inversión en GPIO7 y comparar con C++ a tres niveles de optimización. [Resultados en emulación](results/gpio_compare.json).
+- [ ] G04. Comparar en placa ciclos, dispersión y consumo de las variantes directa y compacta. Ampliar las mediciones a otros pines y a la ruta completa de IRQ.
 
 ### v0.3 · Garantías de hardware y concurrencia
 
@@ -57,7 +59,7 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 
 - [ ] M01. Ejecutar T01–T06, ampliar las pruebas a todas las instancias aplicables y completar una [ficha de cierre](CRITERIOS.md) por instancia y modo.
 - [ ] M02. Comparar con Teensyduino y C/C++ bare metal. Añadir Rust embebido y FreeRTOS cuando haya una carga equivalente. Medir flash, RAM, pila máxima, ciclos, latencia, jitter, consumo, compilación y tiempo de prueba formal.
-- [ ] M03. Evaluar la meta propuesta de quedar dentro del 5 % de C optimizado en tiempo de ejecución. Fijar presupuestos por caso antes de medir. Preservar las garantías al optimizar.
+- [ ] M03. Exigir [paridad como mínimo](CRITERIOS.md#rendimiento-exigido-para-el-cierre) frente a Teensyduino o al control equivalente. Superar los empates o documentar el límite por métrica. Conservar contratos y pruebas de regresión.
 - [ ] M04. Automatizar regresiones en banco, compilaciones reproducibles, captura de fallos y trazabilidad de cada imagen con su revisión, configuración y hash.
 
 | Referencia de Blink | Flash | Qué se comparó |

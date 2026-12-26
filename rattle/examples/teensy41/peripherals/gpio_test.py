@@ -3,6 +3,7 @@
 import hashlib
 import json
 import struct
+from pathlib import Path
 from elftools.elf.elffile import ELFFile
 from unicorn import (Uc, UC_ARCH_ARM, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE,
                      UC_MODE_MCLASS, UC_MODE_THUMB, UC_PROT_EXEC, UC_PROT_READ)
@@ -59,7 +60,7 @@ def writes(events):
     return [(a, v) for op, a, size, v in events if op == 'store']
 
 
-def exercise(route, fast, obj):
+def exercise(route, fast, obj, reference):
     pin, _, signal, mux, _, _, _, pad = route
     mux, pad = int(mux, 0), int(pad, 0)
     index, bit = int(signal[4])-1, int(signal[-2:])
@@ -77,9 +78,23 @@ def exercise(route, fast, obj):
     prefix = f'pin{pin}_'
     cpu, call = run([obj], prefix+'open', {base, 0x400fc000, 0x400ac000, 0x401f8000})
     port = Port(cpu, base)
+    original, baseline_call = run([reference], prefix+'open', {base, 0x400fc000, 0x400ac000, 0x401f8000})
+    snapshots = (MUX_GATE, gate, gpr, mux, pad, direction, psr)
+
+    def compare(fn, arg):
+        # Snapshot inputs before the optimized call. Alias stores affect only DR.
+        for addr in snapshots:
+            put(original, addr, get(cpu, addr))
+        expected = baseline_call(prefix+fn, arg)
+        actual = call(prefix+fn, arg)
+        require(actual == expected, ('MIR differential', pin, fast, fn, arg, actual, expected))
+        return actual
 
     def check(fn, arg, expected):
-        result, events = call(prefix+fn, arg)
+        if fn in ('read', 'write'):
+            result, events = compare(fn, arg)
+        else:
+            result, events = call(prefix+fn, arg)
         require(result == expected and all(size == 4 for _, _, size, _ in events),
                 (pin, fast, fn, arg, result, events))
         return writes(events)
@@ -87,7 +102,8 @@ def exercise(route, fast, obj):
     for mode in (7, 255, FULL):
         require(call(prefix+'open', mode) == (0, []), 'bad mode touched bus')
     require(call(prefix+'arm', 5) == (0, []), 'bad trigger touched bus')
-    require(call(prefix+'write', 3) == (0, []), 'bad action touched bus')
+    for invalid in (3, 0x80000000, FULL):
+        require(compare('write', invalid) == (0, []), 'bad action touched bus')
     for addr in (gpr, direction, imr, edge, icr):
         put(cpu, addr, FULL)
     put(cpu, gpr, others if fast else FULL)
@@ -133,7 +149,7 @@ def exercise(route, fast, obj):
     for addr in (MUX_GATE, gpr, mux, *([] if fast else [gate])):
         saved = get(cpu, addr)
         put(cpu, addr, saved ^ mask if addr == gpr else 0)
-        require(not check('write', 1, 0) and not check('close', 0, 0), 'stale')
+        require(not check('write', 1, 0) and not check('read', 0, 2) and not check('close', 0, 0), 'stale')
         put(cpu, addr, saved)
     check('open', 1, 1)
     check('arm', 4, 1)
@@ -177,6 +193,15 @@ pub unsafe fn pin2_toggle_raw() {
             ('store', FAST[0]+140, 4, 7)], 'folded a read')
     require(writes(call('pin2_toggle_raw')[1]) == [(FAST[0]+140, 1), (FAST[0]+140, 2)],
             'folded two writes')
+    # The checked optimization must preserve unusual return values and repeated reads.
+    modified = Path('gpio_policy.rt').read_text()+gpio_driver(gpio(routes, 13), True, clocks)
+    modified = modified.replace('if action > 2 { 0 }', 'if action > 2 { 42 }').replace(
+        'gpio_level(read_gpio7_psr(), 8)', 'read_gpio7_psr() ^ read_gpio7_psr()')
+    driver(OUT/'changed', modified, entries, bus, clocks)
+    cpu, call = run([OUT/'changed.o'], 'pin13_open', {FAST[1], 0x400fc000, 0x400ac000, 0x401f8000})
+    require(call('pin13_write', FULL) == (42, []), 'overrode changed guard')
+    require(call('pin13_open', 1)[0] == 1, 'input setup')
+    require(call('pin13_read')[1][-2:] == [('load', FAST[1]+8, 4, 0)]*2, 'merged loads')
     profiles = {}
     for n in range(55):
         route = gpio(routes, n, True)
@@ -186,7 +211,8 @@ pub unsafe fn pin2_toggle_raw() {
             require(regs[name+'_isr']['fields']['ISR'][3] == 'oneToClear', name)
             code = (OUT.parent/'gpio_policy.rt').read_text()+gpio_driver(route, fast, clocks)
             driver(OUT/'gpio_case', code, entries, bus, clocks)
-            exercise(route, fast, OUT/'gpio_case.o')
+            driver(OUT/'gpio_original', code, entries, bus, clocks, fold_gpio=False)
+            exercise(route, fast, OUT/'gpio_case.o', OUT/'gpio_original.o')
     return profiles
 
 

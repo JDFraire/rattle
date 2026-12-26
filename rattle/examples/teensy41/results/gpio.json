@@ -2,7 +2,7 @@
   "clock_failures_injected": 2,
   "fast": {
     "expected_toggles": 2,
-    "hex_sha256": "ee7b6625e97fc9d31b925fd9e6433e110a7cb0ebbc5a2e06ccefa0f68ead0d9c",
+    "hex_sha256": "95025bb287c20000733d84fbf56febe9fbcf0de085786999c5adce2ac9e820d6",
     "image_bytes": 10080,
     "injected_handler_calls": 4,
     "irq": 157
@@ -10,7 +10,7 @@
   "modes_per_profile": 7,
   "normal": {
     "expected_toggles": 2,
-    "hex_sha256": "90ddc3fed4f45502f1816d78e9577e15666870e2349982432906501e498cf0ab",
+    "hex_sha256": "d18f3e54f539436d1e4003dd3a3a92ac6c4cf42c60b046119e17e74570af94d0",
     "image_bytes": 10400,
     "injected_handler_calls": 4,
     "irq": 86

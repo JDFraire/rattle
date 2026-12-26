@@ -1,15 +1,197 @@
 {
   "pins_matched": 55,
-  "before": {
-    "instructions": 57,
-    "max_stack_bytes": 168
+  "compact_experiment": {
+    "instructions": {
+      "toggle": 5
+    },
+    "max_stack_bytes": 0,
+    "isolated_text_bytes": 16
   },
-  "rattle": {
-    "instructions": 5,
-    "max_stack_bytes": 0
+  "toggle": {
+    "unoptimized": {
+      "instructions": {
+        "toggle": 57
+      },
+      "max_stack_bytes": 168,
+      "isolated_text_bytes": 180
+    },
+    "rattle": {
+      "instructions": {
+        "toggle": 4
+      },
+      "max_stack_bytes": 0,
+      "isolated_text_bytes": 20
+    },
+    "controls": {
+      "O2": {
+        "instructions": {
+          "toggle": 5
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 20
+      },
+      "O3": {
+        "instructions": {
+          "toggle": 5
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 20
+      },
+      "Os": {
+        "instructions": {
+          "toggle": 5
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 20
+      }
+    }
   },
-  "teensyduino": {
-    "instructions": 5,
-    "max_stack_bytes": 0
+  "write": {
+    "unoptimized": {
+      "instructions": {
+        "low": 439,
+        "high": 448,
+        "toggle": 451,
+        "invalid": 19,
+        "reject_clock": 125,
+        "reject_bank": 189,
+        "reject_mux": 251,
+        "reject_pad": 313,
+        "reject_direction": 377
+      },
+      "max_stack_bytes": 344,
+      "isolated_text_bytes": 888
+    },
+    "rattle": {
+      "instructions": {
+        "low": 31,
+        "high": 31,
+        "toggle": 31,
+        "invalid": 4,
+        "reject_clock": 10,
+        "reject_bank": 14,
+        "reject_mux": 19,
+        "reject_pad": 22,
+        "reject_direction": 26
+      },
+      "max_stack_bytes": 0,
+      "isolated_text_bytes": 120
+    },
+    "controls": {
+      "O2": {
+        "instructions": {
+          "low": 33,
+          "high": 36,
+          "toggle": 36,
+          "invalid": 4,
+          "reject_clock": 10,
+          "reject_bank": 15,
+          "reject_mux": 20,
+          "reject_pad": 24,
+          "reject_direction": 29
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 124
+      },
+      "O3": {
+        "instructions": {
+          "low": 33,
+          "high": 36,
+          "toggle": 36,
+          "invalid": 4,
+          "reject_clock": 10,
+          "reject_bank": 15,
+          "reject_mux": 20,
+          "reject_pad": 24,
+          "reject_direction": 29
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 124
+      },
+      "Os": {
+        "instructions": {
+          "low": 41,
+          "high": 44,
+          "toggle": 44,
+          "invalid": 6,
+          "reject_clock": 17,
+          "reject_bank": 22,
+          "reject_mux": 27,
+          "reject_pad": 30,
+          "reject_direction": 36
+        },
+        "max_stack_bytes": 8,
+        "isolated_text_bytes": 144
+      }
+    }
+  },
+  "read": {
+    "unoptimized": {
+      "instructions": {
+        "low": 444,
+        "high": 442,
+        "reject_clock": 115,
+        "reject_bank": 179,
+        "reject_mux": 241,
+        "reject_pad": 303,
+        "reject_direction": 367
+      },
+      "max_stack_bytes": 320,
+      "isolated_text_bytes": 768
+    },
+    "rattle": {
+      "instructions": {
+        "low": 26,
+        "high": 26,
+        "reject_clock": 8,
+        "reject_bank": 12,
+        "reject_mux": 17,
+        "reject_pad": 20,
+        "reject_direction": 24
+      },
+      "max_stack_bytes": 0,
+      "isolated_text_bytes": 96
+    },
+    "controls": {
+      "O2": {
+        "instructions": {
+          "low": 29,
+          "high": 29,
+          "reject_clock": 8,
+          "reject_bank": 13,
+          "reject_mux": 18,
+          "reject_pad": 22,
+          "reject_direction": 27
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 100
+      },
+      "O3": {
+        "instructions": {
+          "low": 29,
+          "high": 29,
+          "reject_clock": 8,
+          "reject_bank": 13,
+          "reject_mux": 18,
+          "reject_pad": 22,
+          "reject_direction": 27
+        },
+        "max_stack_bytes": 0,
+        "isolated_text_bytes": 100
+      },
+      "Os": {
+        "instructions": {
+          "low": 35,
+          "high": 35,
+          "reject_clock": 13,
+          "reject_bank": 18,
+          "reject_mux": 23,
+          "reject_pad": 26,
+          "reject_direction": 32
+        },
+        "max_stack_bytes": 8,
+        "isolated_text_bytes": 116
+      }
+    }
   }
 }

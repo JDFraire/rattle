@@ -74,15 +74,29 @@ Reservar en una misma invocación todos los pines, incluidos los de otros protoc
 
 ### Comparación del pin 13
 
-[Prueba reproducible](gpio_compare.py) de una llamada sobre GPIO7 ya configurado. Ambas variantes escriben 8 en 0x4200408C una vez y ejecutan DSB. El [control C++](gpio_control.cpp) usa digitalToggleFast, Teensyduino 1.62 y GCC ARM 15.2.1 con -O2. El [emisor](native.py) evalúa el MIR de la operación constante después de validar la unidad. Conserva la ruta general ante lecturas, varias escrituras u operaciones no soportadas.
+[Medición reproducible](gpio_compare.py) sobre el objeto Thumb de GPIO7 con la salida o entrada ya configurada. La operación directa usa [digitalToggleFast](gpio_control.cpp) con una barrera DSB añadida para igualar el contrato. Las operaciones con comprobaciones usan un control C++ específico con las mismas validaciones y barreras. Se usan los encabezados de Teensyduino 1.62 y GCC ARM 15.2.1. En estos ejemplos -O2 y -O3 empatan y -Os no mejora sus resultados.
 
-| Variante | Instrucciones ejecutadas con retorno | Pila adicional máxima observada |
-|---|---:|---:|
-| Rattle sin esa optimización | 57 | 168 B |
-| Rattle con la optimización | 5 | 0 B |
-| Teensyduino con DSB | 5 | 0 B |
+| Operación exitosa | Rattle sin optimizar | Rattle actual | Mejor control C++ | Bytes de texto Rattle / control |
+|---|---:|---:|---:|---:|
+| Inversión directa | 57 | 4 | 5 | 20 / 20 |
+| Escritura baja validada | 439 | 31 | 33 | 120 / 124 |
+| Escritura alta validada | 448 | 31 | 36 | 120 / 124 |
+| Inversión validada | 451 | 31 | 36 | 120 / 124 |
+| Lectura baja validada | 444 | 26 | 29 | 96 / 100 |
+| Lectura alta validada | 442 | 26 | 29 | 96 / 100 |
 
-La medición excluye inicialización, validaciones de `pinN_write`, llamada desde el exterior y entrada a la interrupción. No permite deducir ciclos, MHz ni equivalencia de latencia.
+Los conteos incluyen el retorno. Cada tamaño corresponde al texto enlazado por función, incluidas sus constantes y dependencias. Las tres escrituras comparten la misma función. La columna inicial desactiva ambas optimizaciones. La [revisión anterior](https://github.com/JDFraire/rattle/commit/ca794feb22869762e1b1125f7ba1c3b630d1d401) ya tenía la primera optimización y registraba 399 instrucciones para la inversión validada.
+
+[El emisor](native.py) carga dirección y máscara juntas con LDRD desde constantes en flash. La escritura al periférico sigue siendo de 32 bits. El [especializador](gpio_lower.py) recorre las ramas del MIR previamente validado, conserva las lecturas y comprueba la forma de cada salida antes de emitir las guardas. Elige el código general si no reconoce el caso. Las [pruebas](gpio_test.py) contrastan resultados y secuencias de accesos con la versión sin optimizar en las 110 rutas. Los cambios del emisor permanecen fuera del teorema.
+
+**Límites y empates observados**
+
+- Las rutas optimizadas y el mejor control usan 0 B adicionales de pila, el mínimo para esta medida.
+- La inversión directa emplea una carga doble, una escritura, una barrera y el retorno. La [alternativa compacta](gpio_compact.s) reduce el texto de 20 a 16 B y necesita una quinta instrucción. Se priorizó el conteo de instrucciones hasta medir ciclos y caché en placa. Integrar la función en el llamador o reservar registros entre llamadas cambiaría el ensayo.
+- Un argumento inválido cuesta 4 instrucciones en ambos casos. Se comprueba el límite, se ramifica, se devuelve cero y se retorna. Rechazar por reloj cuesta 8 en lectura y 10 en escritura. La carga doble ahorra trabajo en las guardas posteriores, pero en este rechazo solo se usa la primera dirección. Conservar la salida temprana evita tocar un periférico sin reloj.
+- El [informe completo](../results/gpio_compare.json) incluye errores y tres opciones del compilador. `make gpio-compare` falla si se pierde la ventaja en un caso exitoso, si se excede el costo del control en un rechazo, pila o tamaño, o si cambia el orden observado de MMIO y barreras.
+
+La comparación excluye la llamada exterior, la inicialización y la entrega de interrupciones. Quedan pendientes ciclos, latencia, consumo y dispersión de cada variante. La carga doble puede cambiar el costo de leer constantes desde flash.
 
 ### Prueba física pendiente
 
@@ -91,4 +105,4 @@ La medición excluye inicialización, validaciones de `pinN_write`, llamada desd
 3. Con entrada estable, comprobar tres arranques en frío por imagen. Aplicar 1 000 ciclos de onda cuadrada de 100 Hz al 50 %. Exigir 2 000 transiciones correspondientes en el pin 13 sin extras. Registrar mínimos, mediana, p99 y máximo de latencia por flanco. Repetir durante 10 minutos y subir la frecuencia hasta observar pérdidas.
 4. Repetir el control a igual reloj efectivo, caché, carga y prioridad antes de comparar tiempos. Medir por separado pull-up, pull-down, alta impedancia y drenador abierto con carga externa adecuada. Archivar capturas y registrar pines, parámetros, hashes y fallos en la ficha correspondiente.
 
-**Decisión pendiente de validación física.** El siguiente paso de software es arbitrar vectores compartidos y medir el costo de la API comprobada. El control del reloj, la configuración eléctrica y el resultado de la prueba conjunta siguen abiertos.
+**Decisión pendiente de validación física.** El siguiente paso de software es arbitrar vectores compartidos y medir la ruta completa de interrupción. El control del reloj, la configuración eléctrica y el resultado de la prueba conjunta siguen abiertos.
