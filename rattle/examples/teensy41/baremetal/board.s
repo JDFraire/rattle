@@ -57,6 +57,17 @@ reset:
     dsb
     isb
 
+.ifdef RATTLE_ENET
+    .include "enet.s"
+.else
+.ifdef RATTLE_IO
+    .include "poll.s"
+.else
+.ifdef RATTLE_UART
+    bl serial_init
+1:  bl serial_echo
+    b 1b
+.else
     @ Gate clocks on without disturbing other modules or FlexSPI.
     ldr r0, =CCGR0
     ldr r1, [r0]
@@ -121,6 +132,9 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
+.endif
+.endif
 .thumb_func
 fault:
     b fault

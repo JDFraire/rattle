@@ -74,7 +74,7 @@ def load():
                               sha256=hashlib.sha256(raw).hexdigest())
 
 
-def execute(image, entry):
+def execute(image, entry, rattle_io=False):
     u = Uc(UC_ARCH_ARM, UC_MODE_MCLASS | UC_MODE_THUMB)
     u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
     u.mem_map(FLASH, 8192, UC_PROT_READ | UC_PROT_EXEC)
@@ -99,6 +99,9 @@ def execute(image, entry):
         (0, GPIO+0x88, 8), (0, GPIO+4, 0x10008), (0, 0x400ac06c, 0x10000),
         (0, 0x401f8338, 0x30), (0, 0x401f8148, 5), (0, GPT, 0),
         (0, GPT, 0x8000), (0, GPT, 0x742), (0, GPT+4, 0xb7cf), (0, GPT, 0x743)]
+    if rattle_io:
+        # pin13_output finishes before enabling GPT1.
+        expected.insert(8, expected.pop(2))
     init = len(expected)
     last = high = 0
     for i, t in enumerate(ticks, 1):
@@ -107,6 +110,7 @@ def execute(image, entry):
             expected.append((i, GPIO+(0x84 if high else 0x88), 8))
     calls = -1
     reset_reads = 0
+    counter_sp = []
 
     def timer(cpu, op, addr, size, value, ctx):
         nonlocal calls, reset_reads
@@ -115,6 +119,7 @@ def execute(image, entry):
             if reset_reads == 3:
                 put(GPT, 0)
         elif addr == GPT+0x24:
+            counter_sp.append(cpu.reg_read(UC_ARM_REG_MSP))
             if calls == len(ticks):
                 cpu.emu_stop()
                 return
@@ -122,15 +127,21 @@ def execute(image, entry):
             put(addr, ticks[calls-1] if calls else 0)
 
     def observe(cpu, op, addr, size, value, ctx):
+        if rattle_io and 0x2027fc00 <= addr and addr+size <= 0x20280000:
+            return
         event = (max(0, calls), addr, value)
         check(size == 4 and len(writes) < len(expected) and event == expected[len(writes)], event)
         writes.append(event)
 
     u.hook_add(UC_HOOK_MEM_READ, timer, begin=GPT, end=GPT+0xff)
     u.hook_add(UC_HOOK_MEM_WRITE, observe)
-    u.emu_start(entry, 0, count=1000000)
+    u.emu_start(entry, 0, count=3000000 if rattle_io else 1000000)
     check(calls == len(ticks) and writes == expected and reset_reads == 3, 'incomplete trace')
-    check(u.reg_read(UC_ARM_REG_MSP) == 0x20280000, 'MSP')
+    if rattle_io:
+        check(len(set(counter_sp)) == 1 and 0x2027fc00 <= counter_sp[0] < 0x20280000,
+              'stack drift in now_ms')
+    else:
+        check(u.reg_read(UC_ARM_REG_MSP) == 0x20280000, 'MSP')
     return dict(calls=calls, edges=len(writes)-init)
 
 

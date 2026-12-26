@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+.DELETE_ON_ERROR:
+CROSS ?= arm-none-eabi-
+RATTLE_HOME ?= $(abspath ../.sdk/rattle)
+export RATTLE_HOME CROSS
+RT := $(RATTLE_HOME)/bin/rattle
+LIB := $(RATTLE_HOME)/lib
+ASFLAGS := -mcpu=cortex-m7 -mthumb
+CORE := ../baremetal
+GEN := pac.py native.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
+.PHONY: all index test clean
+all: out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+out:
+	mkdir -p out
+index: out/index
+out/index: catalog.py | out
+	python3 catalog.py
+	touch $@
+out/blink_io.o: blink_io.rt $(GEN) | out/index
+	python3 pac.py driver blink_io.rt --pin 13 --name blink_io
+out/uart.o: uart.rt $(GEN) | out/index
+	python3 pac.py driver uart.rt --route 0:LPUART6_RX --route 1:LPUART6_TX --name uart
+out/board.o: $(CORE)/board.s poll.s | out
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_IO=1 -o $@ $<
+out/blink.o: ../src/lib.rt $(CORE)/thumb.py $(GEN) | out
+	$(RT) mir --crate-name blink --library-crates core --interface $(LIB)/core.rti --codegen-interface $(LIB)/core.rtc --output out/blink.rtm $<
+	python3 $(CORE)/thumb.py out/blink.rtm out/blink.s
+	$(CROSS)as $(ASFLAGS) -o $@ out/blink.s
+out/blink.elf: out/board.o out/blink.o out/blink_io.o $(CORE)/flash.ld
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/blink.map -o $@ $(filter %.o,$^)
+out/uart_boot.o: $(CORE)/board.s | out
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_UART=1 -o $@ $<
+out/uart.elf: out/uart_boot.o out/uart.o $(CORE)/flash.ld
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/uart.map -o $@ $(filter %.o,$^)
+out/%.hex: out/%.elf
+	$(CROSS)objcopy -O ihex $< $@
+test: all index
+	python3 pac.py all
+	python3 test.py
+clean:
+	rm -rf out
+
+out/enet.o: enet.rt blink_io.rt $(GEN) | out/index
+	cat blink_io.rt enet.rt > out/link.rt
+	python3 pac.py driver out/link.rt --pin 13 --name enet
+out/enet_boot.o: enet.s $(CORE)/board.s | out
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_ENET=1 -o $@ $(CORE)/board.s
+out/enet.elf: out/enet_boot.o out/enet.o $(CORE)/flash.ld
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/enet.map -o $@ $(filter %.o,$^)
+
+.PHONY: prove
+export LOGIC_SRC ?= $(abspath ../.sdk/upstream)
+export CHECKED ?= $(abspath ../.sdk/proofs)
+prove:
+	python3 contracts.py
+
+out/frames.o: frames.rt $(GEN) | out/index
+	python3 pac.py driver frames.rt --name frames
+
+out/channels.o: channels.py $(GEN) | out/index
+	python3 channels.py
+
+.PHONY: verify
+verify: prove test
+	$(MAKE) -C .. prove
+	cmp out/coverage.csv ../results/coverage.csv
+	cmp out/test.json ../results/peripherals.json

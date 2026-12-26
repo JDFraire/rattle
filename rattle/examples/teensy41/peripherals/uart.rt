@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0
+// Standalone example. Exclusive ownership of the shared UART clock root required.
+pub unsafe fn serial_init() {
+    unsafe {
+        enable_iomuxc();
+        // CLK_SEL = oscillator, PODF = 0. Reprograms the root for ALL UARTs.
+        write_ccm_cscdr1((read_ccm_cscdr1() & 0xffffff80) | 64);
+        enable_lpuart6();
+        write_lpuart6_global(2);
+        write_lpuart6_global(0);
+        route_0_lpuart6_rx(0x1b0b0, 0);
+        route_1_lpuart6_tx(0x30, 0);
+        // 24 MHz / (16 * 13) = 115384.6 baud. 8N1.
+        write_lpuart6_baud(0x0f00000d);
+        write_lpuart6_ctrl(0x000c0000);
+    }
+}
+
+// One nonblocking step. Leave the byte in the receiver if TX is busy.
+pub unsafe fn serial_echo() {
+    unsafe {
+        if (read_lpuart6_stat() & 0x00a00000) == 0x00a00000 {
+            write_lpuart6_data(uart_byte(read_lpuart6_data()));
+        }
+    }
+}

@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Teensy 4.1 with onboard DP83825I. Exclusive PLL6, ENET1, PHY and GPT1.
+pub unsafe fn enet_prepare() {
+    unsafe {
+        enable_enet();
+        // GPIO2 bit 14: nRESET. Bit 15: PHY power. Set levels before mux.
+        write_gpio2_dr_clear(0x4000);
+        write_gpio2_dr_set(0x8000);
+        write_gpio2_gdir(set_bits(read_gpio2_gdir(), 0xc000));
+        write_iomuxc_gpr_gpr27(keep_bits(read_iomuxc_gpr_gpr27(), 0xffff3fff));
+        write_iomuxc_sw_pad_ctl_pad_gpio_b0_14(0x30);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b0_15(0x30);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b0_14(5);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b0_15(5);
+        // Bypass until PLL6 locks. DIV_SELECT=1 for RMII at 50 MHz.
+        write_ccm_analog_pll_enet_set(0x10000);
+        write_ccm_analog_pll_enet_clr(0x1003);
+        write_ccm_analog_pll_enet_set(0x202001);
+    }
+}
+
+pub unsafe fn enet_locked() -> u32 {
+    unsafe { keep_bits(read_ccm_analog_pll_enet(), 0x80000000) }
+}
+
+pub unsafe fn enet_route() {
+    unsafe {
+        write_ccm_analog_pll_enet_clr(0x10000);
+        write_iomuxc_gpr_gpr1(set_bits(keep_bits(read_iomuxc_gpr_gpr1(), 0xff7fdfff), 0x20000));
+        enet_rx_pads();
+        enet_tx_pads();
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_14(0x30);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_15(0x1b0b0);
+        write_iomuxc_enet_mdio_select_input(2);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_14(0);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_15(0);
+        // MII_SPEED=39, conservative MDC for IPG <= 150 MHz.
+        write_enet_mscr(0x24e);
+    }
+}
+
+pub unsafe fn enet_rx_pads() {
+    unsafe {
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_04(0x30e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_05(0xb0e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_06(0x30e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_11(0x30e9);
+        write_iomuxc_enet0_rxdata_select_input(1);
+        write_iomuxc_enet1_rxdata_select_input(1);
+        write_iomuxc_enet_rxen_select_input(1);
+        write_iomuxc_enet_rxerr_select_input(1);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_04(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_05(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_06(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_11(3);
+    }
+}
+
+pub unsafe fn enet_tx_pads() {
+    unsafe {
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_07(0xb0e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_08(0xb0e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_09(0xb0e9);
+        write_iomuxc_sw_pad_ctl_pad_gpio_b1_10(0x31);
+        write_iomuxc_enet_ipg_clk_rmii_select_input(1);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_07(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_08(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_09(3);
+        write_iomuxc_sw_mux_ctl_pad_gpio_b1_10(22);
+    }
+}
+
+pub unsafe fn phy_release() {
+    unsafe { write_gpio2_dr_set(0x4000); }
+}
+
+pub unsafe fn mdio_start(command: u32) {
+    unsafe {
+        write_enet_eir(0x800000);
+        write_enet_mmfr(command);
+    }
+}
+
+pub unsafe fn mdio_complete() -> u32 {
+    unsafe { keep_bits(read_enet_eir(), 0x800000) }
+}
+
+pub unsafe fn mdio_data() -> u32 {
+    unsafe { transfer(read_enet_mmfr(), 16) }
+}

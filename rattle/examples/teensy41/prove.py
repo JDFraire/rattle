@@ -60,7 +60,7 @@ def logic_args(tmp):
     return args
 
 
-def check(tmp, source, negative):
+def check(tmp, source, negative, label='blink'):
     common = ['--crate-name', 'blink', *logic_args(tmp),
               '--contracts', CACHE/'library/core/core.contracts']
     rt = HOME/'bin/rattle'
@@ -73,11 +73,11 @@ def check(tmp, source, negative):
         output = result.stdout + result.stderr
         if result.returncode != 1 or 'goal returns-clause-unnamed-2' not in output:
             raise RuntimeError('expected the second postcondition to fail: ' + output[:800])
-        print('PASS: the <= mutant failed the second postcondition')
+        print(f'PASS: {label} mutant failed the second postcondition')
         return
     subprocess.run(args, check=True)
     subprocess.run([rt, 'typing', *common, '--output', tmp/'blink.typing', theorem], check=True)
-    print('PASS: blink theorem + typing (no ARM verdict)')
+    print(f'PASS: {label} theorem + typing (no ARM verdict)')
 
 
 if __name__ == '__main__':

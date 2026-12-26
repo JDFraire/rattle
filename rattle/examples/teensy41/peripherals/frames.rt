@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: Apache-2.0
+// Laboratory ENET1 raw-frame API. DMA owns two disjoint areas in uncached OCRAM.
+// Requires MAC stopped, clocks up, negotiated full duplex, exclusive ownership.
+// The first six address bytes are supplied in PALR/PAUR register order.
+pub unsafe fn mac_start(palr: u32, paur: u32, ten_mbit: u32) {
+    unsafe {
+        write_enet_eimr(0);
+        write_enet_ecr(0x100);
+        write_enet_palr(palr);
+        write_enet_paur((paur & 0xffff0000) | 0x8808);
+        write_enet_iaur(0);
+        write_enet_ialr(0);
+        write_enet_gaur(0);
+        write_enet_galr(0);
+        // Standard descriptors, DBSWP, one wrapped buffer per direction.
+        write_ring_rx_ptr(0x20270100);
+        write_ring_tx_ptr(0x20270800);
+        write_ring_rx_ctrl(0xa0000000);
+        write_ring_tx_ctrl(0x20000000);
+        write_enet_rdsr(0x20270000);
+        write_enet_tdsr(0x20270040);
+        write_enet_mrbr(1536);
+        write_enet_tcr(4);
+        write_enet_tfwr(0x100);
+        if ten_mbit == 0 {
+            write_enet_rcr(0x05ee4104);
+        } else {
+            write_enet_rcr(0x05ee4304);
+        }
+        write_enet_ecr(0x102);
+        write_enet_rdar(0x01000000);
+    }
+}
+
+// Return 0 for busy/invalid. Caller must populate TX buffer before submitting.
+pub unsafe fn tx_submit(bytes: u32) -> u32 {
+    unsafe {
+        let count = tx_length(bytes);
+        if count == 0 { 0 } else {
+            if cpu_owned(read_ring_tx_ctrl()) == 0 { 0 } else {
+                write_ring_tx_ctrl(0xac000000 | count);
+                write_enet_tdar(0x01000000);
+                count
+            }
+        }
+    }
+}
+
+// A frame is valid only if CPU-owned, complete and free of RX errors.
+// Length includes FCS. Release completed descriptors even on invalid frames.
+pub unsafe fn rx_size() -> u32 {
+    unsafe {
+        let ctrl = read_ring_rx_ctrl();
+        if (ctrl & 0x88370000) == 0x08000000 {
+            rx_length(ctrl & 65535)
+        } else { 0 }
+    }
+}
+
+pub unsafe fn rx_release() {
+    unsafe {
+        if cpu_owned(read_ring_rx_ctrl()) != 0 {
+            write_ring_rx_ctrl(0xa0000000);
+            write_enet_rdar(0x01000000);
+        }
+    }
+}

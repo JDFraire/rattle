@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Pure functions shared by every PAC unit. No device behavior is assumed here.
+#[total]
+pub fn keep_bits(value: u32, mask: u32) -> u32
+    ensures { result ≡ bit_and value mask }
+{
+    value & mask
+}
+
+#[total]
+pub fn set_bits(value: u32, mask: u32) -> u32
+    ensures { result ≡ bit_or value mask }
+{
+    value | mask
+}
+
+#[total]
+pub fn mux_value(mode: u32, sion: u32) -> u32
+    ensures { result ≡ bit_or (bit_and mode 15) (bit_and sion 16) }
+{
+    (mode & 15) | (sion & 16)
+}
+
+#[total]
+pub fn phy_link(status: u32) -> u32
+    ensures { status ≡ 65535 → result ≡ 0 }
+    ensures { status ≢ 65535 → result ≡ bit_and status 4 }
+{
+    if status == 65535 { 0 } else { status & 4 }
+}
+
+#[total]
+pub fn uart_byte(word: u32) -> u32
+    ensures { result ≡ bit_and word 255 }
+{
+    word & 255
+}
+
+// Narrow the bus payload, never forward an invalid width as a valid word.
+#[total]
+pub fn transfer(value: u32, bits: u32) -> u32
+    ensures { bits ≡ 8 → result ≡ bit_and value 255 }
+    ensures { bits ≡ 16 → result ≡ bit_and value 65535 }
+    ensures { bits ≡ 32 → result ≡ value }
+    ensures { bits ≢ 8 → bits ≢ 16 → bits ≢ 32 → result ≡ 0 }
+{
+    if bits == 8 { value & 255 }
+    else if bits == 16 { value & 65535 }
+    else if bits == 32 { value }
+    else { 0 }
+}
+
+#[total]
+pub fn rx_length(bytes: u32) -> u32
+    ensures { bytes < 64 → result ≡ 0 }
+    ensures { 1518 < bytes → result ≡ 0 }
+    ensures { 64 ≤ bytes → bytes ≤ 1518 → result ≡ bytes }
+{
+    if bytes < 64 { 0 } else if bytes > 1518 { 0 } else { bytes }
+}
+
+#[total]
+pub fn phy_id(id1: u32, id2: u32) -> u32
+    ensures { id1 ≢ 8192 → result ≡ 0 }
+    ensures { bit_and id2 65520 ≢ 41280 → result ≡ 0 }
+    ensures { id1 ≡ 8192 → bit_and id2 65520 ≡ 41280 → result ≡ 1 }
+{
+    if id1 == 8192 {
+        if (id2 & 65520) == 41280 { 1 } else { 0 }
+    } else { 0 }
+}
+
+// The MAC appends the four-byte FCS. Do not arm a short or oversized TX.
+#[total]
+pub fn tx_length(bytes: u32) -> u32
+    ensures { bytes < 60 → result ≡ 0 }
+    ensures { 1514 < bytes → result ≡ 0 }
+    ensures { 60 ≤ bytes → bytes ≤ 1514 → result ≡ bytes }
+{
+    if bytes < 60 { 0 } else if bytes > 1514 { 0 } else { bytes }
+}
+
+// Bit 31 means that the DMA engine owns the descriptor.
+#[total]
+pub fn cpu_owned(word: u32) -> u32
+    ensures { word < 2147483648 → result ≡ 1 }
+    ensures { 2147483648 ≤ word → result ≡ 0 }
+{
+    if word < 2147483648 { 1 } else { 0 }
+}

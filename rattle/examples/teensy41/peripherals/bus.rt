@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// Private intrinsics recognized by the experimental Thumb emitter.
+unsafe extern "C" {
+    fn load8(addr: u32) -> u32;
+    fn load16(addr: u32) -> u32;
+    fn load32(addr: u32) -> u32;
+    fn store8(addr: u32, value: u32);
+    fn store16(addr: u32, value: u32);
+    fn store32(addr: u32, value: u32);
+}

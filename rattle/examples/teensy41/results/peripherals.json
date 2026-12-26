@@ -1,0 +1,20 @@
+{
+  "flash_image": 7072,
+  "stack_reservation": 1024,
+  "static_data": 0,
+  "blink_code": 30,
+  "sha256": "5574c8264f8a939cd7c5983d5b003fca0f5b86bb81b99e29a76ad1ffc658249a",
+  "calls": 20009,
+  "edges": 5708,
+  "channels": 23,
+  "fields": 25138,
+  "blocks": 117,
+  "registers": 6473,
+  "accessors": 12057,
+  "gpio_pins": 55,
+  "mux_options": 459,
+  "clock_gates": 119,
+  "uart_status_cases": 4,
+  "uart_image": 7088,
+  "enet_image": 9440
+}
