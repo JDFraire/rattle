@@ -14,6 +14,8 @@ owner = Path('gpio_owner.rt').resolve()
 manager = Path('resource.rt').resolve()
 model = Path('resource_model.rt').resolve()
 proofs = [Path('proofs/'+name+'.antt').resolve() for name in ('Lib', 'Invariants')]
+dma = Path('dma_policy.rt').resolve()
+dma_model = Path('dma_model.rt').resolve()
 os.chdir('..')
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
@@ -48,3 +50,18 @@ with tempfile.TemporaryDirectory() as d:
     mutant.write_text(combined.read_text().replace(
         '    ticket\n}', '    if ticket == 0 { *last = 0; }\n    ticket\n}', 1))
     check(root, mutant, True, 'epoch lost', proofs)
+
+    joined = root/'dma.rt'
+    joined.write_text(manager.read_text()+'\n'+dma.read_text()+'\n'+dma_model.read_text())
+    check(root, joined, False, 'eDMA and DMAMUX ownership')
+    for before, after, label in [
+        ('bytes > 512', 'bytes > 516', 'oversized DMA copy'),
+        ('(requests & mask) != 0', '(requests & 0) != 0', 'pending DMA release'),
+        ('owner != ticket', 'owner != owner', 'foreign DMA ticket'),
+        ('else if listeners != 0 { 0 }', 'else if listeners != 0 { 1 }', 'release with live listener'),
+        ('source > 127', 'source > 128', 'DMAMUX reserved bit'),
+    ]:
+        if dma.read_text().count(before) != 1:
+            raise ValueError(label)
+        mutant.write_text(dma.read_text().replace(before, after))
+        check(root, mutant, True, label)

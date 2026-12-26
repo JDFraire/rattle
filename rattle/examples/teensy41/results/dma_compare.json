@@ -1,0 +1,90 @@
+{
+  "dma_result": {
+    "cases": 1536,
+    "fewer_instructions": 0,
+    "generic": {
+      "text_bytes": 108,
+      "stack_bytes": 72,
+      "min_instructions": 25,
+      "max_instructions": 38
+    },
+    "rattle": {
+      "text_bytes": 22,
+      "stack_bytes": 0,
+      "min_instructions": 4,
+      "max_instructions": 7
+    },
+    "cpp_best": {
+      "text_bytes": 22,
+      "stack_bytes": 0,
+      "min_instructions": 4,
+      "max_instructions": 7
+    }
+  },
+  "dma_quiet": {
+    "cases": 1536,
+    "fewer_instructions": 0,
+    "generic": {
+      "text_bytes": 142,
+      "stack_bytes": 80,
+      "min_instructions": 26,
+      "max_instructions": 48
+    },
+    "rattle": {
+      "text_bytes": 16,
+      "stack_bytes": 0,
+      "min_instructions": 7,
+      "max_instructions": 7
+    },
+    "cpp_best": {
+      "text_bytes": 18,
+      "stack_bytes": 0,
+      "min_instructions": 7,
+      "max_instructions": 7
+    }
+  },
+  "dma_route": {
+    "cases": 784,
+    "fewer_instructions": 2,
+    "generic": {
+      "text_bytes": 88,
+      "stack_bytes": 56,
+      "min_instructions": 19,
+      "max_instructions": 28
+    },
+    "rattle": {
+      "text_bytes": 14,
+      "stack_bytes": 0,
+      "min_instructions": 2,
+      "max_instructions": 5
+    },
+    "cpp_best": {
+      "text_bytes": 14,
+      "stack_bytes": 0,
+      "min_instructions": 5,
+      "max_instructions": 5
+    }
+  },
+  "dma_length": {
+    "cases": 1578,
+    "fewer_instructions": 135,
+    "generic": {
+      "text_bytes": 158,
+      "stack_bytes": 72,
+      "min_instructions": 20,
+      "max_instructions": 51
+    },
+    "rattle": {
+      "text_bytes": 22,
+      "stack_bytes": 0,
+      "min_instructions": 4,
+      "max_instructions": 9
+    },
+    "cpp_best": {
+      "text_bytes": 28,
+      "stack_bytes": 0,
+      "min_instructions": 4,
+      "max_instructions": 10
+    }
+  }
+}

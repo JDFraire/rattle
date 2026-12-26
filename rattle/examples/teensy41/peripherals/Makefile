@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py gpio_lower.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/dma.hex out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -38,6 +38,7 @@ test: all index out/gpio_all.elf
 	python3 pac.py all
 	python3 test.py
 	python3 audio_test.py
+	python3 dma_test.py
 	python3 gpio_test.py
 	python3 gpio_shared_test.py
 	python3 resources_test.py
@@ -70,6 +71,7 @@ verify: prove test
 	cmp out/coverage.csv ../results/coverage.csv
 	cmp out/test.json ../results/peripherals.json
 	cmp out/audio.json ../results/audio.json
+	cmp out/dma.json ../results/dma.json
 	cmp out/gpio.json ../results/gpio.json
 	cmp out/gpio_shared.json ../results/gpio_shared.json
 	cmp out/resources.json ../results/resources.json
@@ -108,7 +110,7 @@ gpio-compare: out/gpio_fast.o
 	python3 gpio_compare.py $(SDK)/avr/cores/teensy4/core_pins.h
 
 RESOURCES := resources.py resources.s resource.rt $(GEN)
-out/uart_manager.o out/i2s_manager.o out/enet_manager.o: out/%_manager.o: $(RESOURCES) | out/index
+out/uart_manager.o out/i2s_manager.o out/enet_manager.o out/dma_manager.o: out/%_manager.o: $(RESOURCES) | out/index
 	python3 resources.py $*
 
 SHARED_GEN := $(RESOURCES) gpio_shared.py gpio_api.rt gpio_owner.rt gpio_demo.rt gpio_manager.s $(GPIO_GEN) $(CORE)/flash.ld $(CORE)/board.s
@@ -126,3 +128,21 @@ gpio-irq-compare: out/gpio_all.elf
 		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c gpio_irq_control.cpp -o out/irq_$$opt.o || exit 1; \
 	done
 	python3 gpio_irq_compare.py
+
+out/i2s_manager.o out/dma_manager.o: dma.py dma.s dma_lower.py dma_policy.rt dma_client.rt gpio_api.rt
+out/dma_manager.o: dma_irq.s gpio_owner.rt
+out/dma_boot.o: $(CORE)/board.s dma_demo.s | out
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_DMA=1 -o $@ $<
+out/dma.elf: out/dma_boot.o out/dma_manager.o $(CORE)/flash.ld
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/dma.map -o $@ $(filter %.o,$^)
+.PHONY: dma-test
+dma-test: out/dma.hex out/i2s44100.hex out/i2s48000.hex
+	python3 dma_test.py
+	python3 audio_test.py
+
+.PHONY: dma-compare
+dma-compare: out/dma.elf
+	for opt in O2 O3 Os; do \
+		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c dma_control.cpp -o out/d_$$opt.o || exit 1; \
+	done
+	python3 dma_compare.py

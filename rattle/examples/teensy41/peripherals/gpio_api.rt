@@ -11,4 +11,11 @@ unsafe extern "C" {
     fn resource_claim(profile: u32) -> u32;
     fn resource_valid(profile: u32, ticket: u32) -> u32;
     fn resource_release(profile: u32, ticket: u32) -> u32;
+    fn dma_start(profile: u32, ticket: u32, channel: u32, bytes: u32) -> u32;
+    fn dma_poll(profile: u32, ticket: u32, channel: u32) -> u32;
+    fn dma_stop(profile: u32, ticket: u32, channel: u32) -> u32;
+    fn dma_buffer(profile: u32, ticket: u32, channel: u32, side: u32) -> u32;
+    fn dma_listen(profile: u32, ticket: u32, channel: u32, priority: u32) -> u32;
+    fn dma_unlisten(profile: u32, ticket: u32, channel: u32) -> u32;
+    fn dma_events(profile: u32, ticket: u32, channel: u32) -> u32;
 }

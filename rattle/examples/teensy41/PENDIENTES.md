@@ -20,6 +20,7 @@
 | T04 | Probar ENET1 en la placa con PHY y conector de red | Identificación del PHY, enlace y reconexión. Comprobar por separado RX/TX con tramas reales y propiedad de buffers |
 | T05 | Completar las transacciones SPI e I²C y la adquisición ADC | Dispositivo de referencia, transferencia correcta, fallo inducido y reinicio sin perder otros recursos |
 | T06 | Completar el arbitraje en los demás drivers y medir secciones críticas | Conflicto de pin o DMA rechazado, prioridades de IRQ, tiempo máximo de espera y liberación verificables |
+| T07 | Ejercitar [eDMA y DMAMUX](peripherals/DMA.md) en placa | Confirmar copia íntegra, desconexión, cancelación selectiva, dos canales por IRQ y latencia bajo carga |
 
 Estas pruebas son independientes. Consultar las [instrucciones de cableado](peripherals/README.md) antes de cargar cada HEX. Retirar el puente I²S al cambiar de prueba. Una carga reemplaza la aplicación instalada.
 
@@ -51,13 +52,19 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 - [ ] G04. Comparar en placa ciclos, dispersión y consumo de las variantes directa y compacta. Medir el ciclo completo de reserva y cierre, preempción y duración de PRIMASK.
 - [x] G05. Comparar en emulación el cuerpo de la IRQ 157 con un [control C++ equivalente](results/gpio_irq_compare.json) para siete cargas. Conservar las ventajas mediante pruebas de regresión.
 
+- [x] D01. [Motor eDMA](peripherals/DMA.md) con 32 canales, fuentes exclusivas, 16 vectores de finalización y siete rutas. Ver [pruebas](results/dma.json).
+- [x] D02. [Contratos de posesión](peripherals/dma_model.rt), rechazo de cinco mutaciones y [comparación de cuatro decisiones contra C++](results/dma_compare.json).
+- [x] D03. Integrar SAI1 con RX de un bloque, TX circular y devolución antes de la lectura por la CPU. Probar errores tardíos y ajenos en ambas tasas.
+- [ ] D04. Añadir IRQ de error, scatter/gather, enlace entre canales, disparos PIT y doble buffer. Medir con caché activa y comprobar coherencia CPU–DMA.
+- [ ] D05. Completar perfiles y transacciones físicas de ADC, UART y SPI con DMA. Ejecutar T07 y medir el costo del ciclo completo contra un control equivalente.
+
 ### v0.3 · Garantías de hardware y concurrencia
 
 - [x] V01. Comprobar contratos de [Blink](src/lib.rt), [políticas compartidas](peripherals/policy.rt) y [audio](peripherals/audio_policy.rt). Incluir mutaciones que deben fallar.
 - [x] R01. Compartir reservas, claves y compuertas entre GPIO y perfiles de periféricos. [Pruebas cruzadas](results/resources.json) con pines, canales DMA, raíces de reloj y vectores.
 - [x] R02. Demostrar la reserva y devolución en [tablas arbitrarias](peripherals/resource_model.rt), la terminación del recorrido, la exclusión entre dos clientes y las transiciones de IRQ y compuertas.
 - [ ] R03. Probar que las listas emitidas cubren todos los conflictos y que el puente Thumb implementa el modelo. Cubrir fallos asíncronos, eventos y barreras.
-- [ ] R04. Completar perfiles por instancia, cancelación segura de DMA, entrega de IRQ ajenas a GPIO y validación del apagado antes de liberar. Comparar el costo de reserva y cierre.
+- [ ] R04. Completar perfiles por instancia, validación física de la cancelación DMA, entrega de IRQ de otros bloques y comprobación del apagado antes de liberar. Comparar el costo de reserva y cierre.
 - [ ] V02. Especificar estados del periférico, dueño de cada recurso, precondiciones, efectos, cancelación y salida ante fallos. Documentar las hipótesis sobre hardware y código unsafe.
 - [ ] V03. Modelar registros con efectos al leer o escribir, cambios asíncronos y transferencias CPU–DMA. Probar exclusión, coherencia, límites y seguridad ante interrupciones.
 - [ ] V04. Modelar las instrucciones Thumb usadas y demostrar que el código generado preserva la semántica del MIR. Registrar la frontera de confianza por firmware.

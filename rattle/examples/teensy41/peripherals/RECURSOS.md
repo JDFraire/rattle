@@ -17,6 +17,8 @@ El [generador](resources.py) acepta los 117 nombres del catálogo SVD y los nomb
 
 Los identificadores son índices locales de la imagen, publicados como símbolos `PROFILE_nombre`. Una clave de GPIO se presenta con su pin a la API GPIO. El resto de los perfiles se gestionan con su índice. Los números de reserva crecen hasta 0xffffffff y se agotan hasta el siguiente arranque. El cliente debe descartar todas las claves al reiniciar.
 
+En las [imágenes con eDMA](DMA.md) el puente rechaza explícitamente la devolución si aún hay canales en uso o suscripciones de finalización. La llamada de parada comprueba el estado del canal antes de devolver el buffer.
+
 ## Perfiles de placa
 
 | Índice en la imagen compartida | Perfil | Recursos principales |
@@ -68,6 +70,6 @@ En emulación se comprueban 14 perfiles, incluidos nueve de prueba. Las 196 pare
 | GPIO compartido | 30 160 | 31 392 | 1 136 B |
 | UART | 7 088 | 8 160 | 24 B |
 | Ethernet | 9 440 | 10 528 | 48 B |
-| I²S a ambas frecuencias | 10 976 | 12 048 | 40 B |
+| I²S a ambas frecuencias | 10 976 | 12 416 | 44 B |
 
 La referencia es la [revisión anterior](https://github.com/JDFraire/rattle/commit/0a9ec83f5ccb6408ae772e791cb05bedbaa9e5fa). El estado de GPIO subió 76 B. La [comparación del cuerpo de IRQ 157](../results/gpio_irq_compare.json) se conserva. Quedan abiertos el costo de adquisición y cierre frente a un control equivalente, los ciclos reales y las cotas con preempción.

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0
+// Image-local profile 0. Circular TX runs until both SAI directions stop.
+pub unsafe fn audio_arm(key: u32) -> u32 {
+    unsafe {
+        if dma_start(0, key, 1, 512) != 1 { 0 }
+        else if dma_start(0, key, 0, 512) == 1 { 1 }
+        else { 0 }
+    }
+}
+
+pub unsafe fn audio_drain(key: u32) -> u32 {
+    unsafe {
+        let tx = dma_stop(0, key, 0);
+        let rx = dma_stop(0, key, 1);
+        if tx == 3 { 3 } else if rx == 3 { 3 }
+        else if tx == 4 { 4 } else if rx == 4 { 4 } else { 1 }
+    }
+}
+
+pub unsafe fn copy_arm(key: u32) -> u32 {
+    unsafe { dma_start(0, key, 0, 512) }
+}

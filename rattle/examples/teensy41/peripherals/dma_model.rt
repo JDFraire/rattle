@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+// Projection of one transfer. The hardware adapter serializes these transitions.
+// The engine owns both buffers until the caller has disconnected and drained it.
+#[total]
+pub fn dma_model_start(active: &mut bool, held: u32, key: u32, channel: u32, assigned: u32,
+                       bytes: u32, source: u32, ccr: u32, clock: u32, free: bool) -> u32
+    ensures { result ≡ 0 → active.new ≡ active.old }
+    ensures { result ≢ 0 → active.new ≡ true }
+    ensures { result ≢ 0 → active.old ≡ false }
+    ensures { result ≢ 0 → held ≢ 0 }
+    ensures { result ≢ 0 → held ≡ key }
+    ensures { result ≢ 0 → channel ≡ assigned }
+    ensures { result ≢ 0 → channel < 32 }
+    ensures { result ≢ 0 → 0 < bytes }
+    ensures { result ≢ 0 → bytes ≤ 512 }
+    ensures { result ≢ 0 → bit_and bytes 3 ≡ 0 }
+    ensures { result ≢ 0 → bit_and ccr 65536 ≡ 0 }
+    ensures { result ≢ 0 → free ≡ true }
+    ensures { result ≢ 0 → source ≢ 0 → bytes ≡ 512 }
+{
+    if *active { 0 } else if !free { 0 }
+    else if dma_permit(held, key, channel, assigned) == 0 { 0 }
+    else if dma_cache_ok(ccr, clock) == 0 { 0 }
+    else if dma_length(bytes, source) == 0 { 0 }
+    else { *active = true; 1 }
+}
+
+#[total]
+pub fn dma_model_stop(active: &mut bool, held: u32, key: u32, channel: u32, assigned: u32,
+                      csr: u32, requests: u32, mask: u32, mux: u32) -> u32
+    ensures { result ≡ 0 → active.new ≡ active.old }
+    ensures { result ≢ 0 → active.new ≡ false }
+    ensures { held ≢ key → active.new ≡ active.old }
+    ensures { result ≢ 0 → bit_and csr 65 ≡ 0 }
+    ensures { result ≢ 0 → bit_and requests mask ≡ 0 }
+    ensures { result ≢ 0 → mux ≡ 0 }
+    ensures { active.old ≡ true → held ≢ 0 → held ≡ key → assigned ≡ channel → channel < 32 → bit_and csr 65 ≡ 0 → bit_and requests mask ≡ 0 → mux ≡ 0 → result ≡ 1 }
+{
+    if !*active { 0 }
+    else if dma_permit(held, key, channel, assigned) == 0 { 0 }
+    else if dma_quiet(csr, requests, mask, mux) == 0 { 0 }
+    else { *active = false; 1 }
+}
+
+// Two disjoint 512-byte buffers per channel in the dedicated 32 KiB arena.
+// Byte offsets are relative to the beginning of the arena.
+#[total]
+pub fn dma_model_offset(channel: u32, bytes: u32) -> u32
+    requires { channel < 32 }
+    requires { bytes ≤ 512 }
+    ensures { result ≡ channel * 1024 }
+    ensures { result + bytes ≤ result + 512 }
+    ensures { result + 512 + bytes ≤ (channel + 1) * 1024 }
+    ensures { result + 512 + bytes ≤ 32768 }
+{
+    channel * 1024
+}
+
+// Compose the DMA guard with the shared manager's actual revoke policy.
+#[total]
+pub fn dma_model_release(held: u32, key: u32, active: u32, listeners: u32) -> u32
+    ensures { active ≢ 0 → result ≡ held }
+    ensures { listeners ≢ 0 → result ≡ held }
+    ensures { held ≢ key → result ≡ held }
+    ensures { active ≡ 0 → listeners ≡ 0 → held ≡ key → result ≡ 0 }
+{
+    resource_revoke(held, key, dma_releasable(active, listeners))
+}

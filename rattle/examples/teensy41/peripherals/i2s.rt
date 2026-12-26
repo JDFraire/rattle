@@ -74,53 +74,9 @@ pub unsafe fn i2s_format() {
     }
 }
 
-// TCD0 sends the upper half of TDR0, TCD1 reads the upper half of RDR0.
-// Buffers are 128 stereo frames each, uncached, disjoint from ENET and MSP.
-pub unsafe fn audio_tx_dma() {
-    unsafe {
-        write_dma0_tcd_0_tcd_saddr(0x20260000);
-        write_dma0_tcd_0_tcd_soff(2);
-        write_dma0_tcd_0_tcd_attr(0x101);
-        write_dma0_tcd_0_tcd_nbytes_mlno(2);
-        write_dma0_tcd_0_tcd_slast(0xfffffe00);
-        write_dma0_tcd_0_tcd_daddr(0x40384022);
-        write_dma0_tcd_0_tcd_doff(0);
-        write_dma0_tcd_0_tcd_citer_elinkno(256);
-        write_dma0_tcd_0_tcd_dlastsga(0);
-        write_dma0_tcd_0_tcd_csr(0);
-        write_dma0_tcd_0_tcd_biter_elinkno(256);
-    }
-}
-
-pub unsafe fn audio_rx_dma() {
-    unsafe {
-        write_dma0_tcd_1_tcd_saddr(0x403840a2);
-        write_dma0_tcd_1_tcd_soff(0);
-        write_dma0_tcd_1_tcd_attr(0x101);
-        write_dma0_tcd_1_tcd_nbytes_mlno(2);
-        write_dma0_tcd_1_tcd_slast(0);
-        write_dma0_tcd_1_tcd_daddr(0x20260200);
-        write_dma0_tcd_1_tcd_doff(2);
-        write_dma0_tcd_1_tcd_citer_elinkno(256);
-        write_dma0_tcd_1_tcd_dlastsga(0xfffffe00);
-        write_dma0_tcd_1_tcd_csr(0);
-        write_dma0_tcd_1_tcd_biter_elinkno(256);
-    }
-}
-
+// The shared eDMA adapter owns both descriptors and DMAMUX entries.
 pub unsafe fn i2s_start() {
     unsafe {
-        enable_dma();
-        write_dma0_cerq(0);
-        write_dma0_cerq(1);
-        write_dmamux_chcfg_0(0);
-        write_dmamux_chcfg_1(0);
-        audio_tx_dma();
-        audio_rx_dma();
-        write_dmamux_chcfg_0(0x80000014);
-        write_dmamux_chcfg_1(0x80000013);
-        write_dma0_serq(0);
-        write_dma0_serq(1);
         // Seed both stereo slots before the clock starts.
         write_sai1_tdr_0(0x13570000);
         write_sai1_tdr_0(0x24680000);
@@ -131,4 +87,13 @@ pub unsafe fn i2s_start() {
 
 pub unsafe fn i2s_errors() -> u32 {
     unsafe { audio_fault(read_sai1_rcsr(), read_sai1_tcsr(), read_dma0_err()) }
+}
+
+
+// Stop FIFO requests before draining eDMA. The caller retains the profile.
+pub unsafe fn i2s_stop() {
+    unsafe {
+        write_sai1_tcsr(0);
+        write_sai1_rcsr(0);
+    }
 }

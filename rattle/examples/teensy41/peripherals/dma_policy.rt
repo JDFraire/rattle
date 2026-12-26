@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+// Channel and profile authorization precede MMIO. Zero tickets never own buffers.
+#[total]
+pub fn dma_permit(owner: u32, ticket: u32, channel: u32, assigned: u32) -> u32
+    ensures { owner ≡ 0 → result ≡ 0 }
+    ensures { owner ≢ ticket → result ≡ 0 }
+    ensures { 31 < channel → result ≡ 0 }
+    ensures { channel ≢ assigned → result ≡ 0 }
+    ensures { owner ≢ 0 → owner ≡ ticket → channel ≤ 31 → assigned ≡ channel → result ≡ 1 }
+{
+    if owner == 0 { 0 } else if owner != ticket { 0 }
+    else if channel > 31 { 0 } else if channel != assigned { 0 } else { 1 }
+}
+
+// A memory copy is one software request, with 4-byte beats. FIFO plans have
+// a fixed 512-byte major loop, and count peripheral requests instead.
+#[total]
+pub fn dma_length(bytes: u32, source: u32) -> u32
+    ensures { bytes ≡ 0 → result ≡ 0 }
+    ensures { 512 < bytes → result ≡ 0 }
+    ensures { bit_and bytes 3 ≢ 0 → result ≡ 0 }
+    ensures { source ≢ 0 → bytes ≢ 512 → result ≡ 0 }
+    ensures { source ≡ 0 → bytes ≤ 512 → bit_and bytes 3 ≡ 0 → result ≡ bytes }
+    ensures { bytes ≡ 512 → result ≡ 512 }
+{
+    if bytes > 512 { 0 }
+    else if (bytes & 3) != 0 { 0 }
+    else if source == 0 { bytes }
+    else if bytes == 512 { 512 } else { 0 }
+}
+
+// The private plan uses 0 for software start. No hardware source 0 is emitted.
+#[total]
+pub fn dma_route(source: u32) -> u32
+    ensures { source ≡ 0 → result ≡ 0 }
+    ensures { 127 < source → result ≡ 0 }
+    ensures { source ≢ 0 → source ≤ 127 → result ≡ bit_or 2147483648 source }
+{
+    if source == 0 { 0 }
+    else if source > 127 { 0 } else { 0x80000000 | source }
+}
+
+// Busy includes START as well as ACTIVE. Ignore unrelated channel flags.
+#[total]
+pub fn dma_result(csr: u32, errors: u32, mask: u32) -> u32
+    ensures { bit_and errors mask ≢ 0 → result ≡ 3 }
+    ensures { bit_and errors mask ≡ 0 → bit_and csr 193 ≡ 128 → result ≡ 2 }
+    ensures { bit_and errors mask ≡ 0 → bit_and csr 193 ≢ 128 → result ≡ 1 }
+{
+    if (errors & mask) != 0 { 3 }
+    else if (csr & 0xc1) == 0x80 { 2 } else { 1 }
+}
+
+// The channel has been disconnected. Pending requests, a late start or a
+// failed readback must retain the pin on the resource ticket.
+#[total]
+pub fn dma_quiet(csr: u32, requests: u32, mask: u32, mux: u32) -> u32
+    ensures { bit_and csr 65 ≢ 0 → result ≡ 0 }
+    ensures { bit_and requests mask ≢ 0 → result ≡ 0 }
+    ensures { mux ≢ 0 → result ≡ 0 }
+    ensures { bit_and csr 65 ≡ 0 → bit_and requests mask ≡ 0 → mux ≡ 0 → result ≡ 1 }
+{
+    if (csr & 0x41) != 0 { 0 }
+    else if (requests & mask) != 0 { 0 }
+    else if mux != 0 { 0 } else { 1 }
+}
+
+#[total]
+pub fn dma_cache_ok(ccr: u32, clock: u32) -> u32
+    ensures { bit_and ccr 65536 ≢ 0 → result ≡ 0 }
+    ensures { bit_and clock 192 ≢ 192 → result ≡ 0 }
+    ensures { bit_and ccr 65536 ≡ 0 → bit_and clock 192 ≡ 192 → result ≡ 1 }
+{
+    if (ccr & 0x10000) != 0 { 0 }
+    else if (clock & 192) != 192 { 0 } else { 1 }
+}
+
+// Each completion vector covers exactly channels n and n+16.
+#[total]
+pub fn dma_hits(flags: u32, listeners: u32, pair: u32) -> u32
+    ensures { result ≡ bit_and (bit_and flags listeners) pair }
+    ensures { listeners ≡ 0 → result ≡ 0 }
+{
+    (flags & listeners) & pair
+}
+
+// An entire profile, including all its channels, is released together.
+#[total]
+pub fn dma_releasable(active: u32, listeners: u32) -> u32
+    ensures { active ≢ 0 → result ≡ 0 }
+    ensures { listeners ≢ 0 → result ≡ 0 }
+    ensures { active ≡ 0 → listeners ≡ 0 → result ≡ 1 }
+{
+    if active != 0 { 0 } else if listeners != 0 { 0 } else { 1 }
+}

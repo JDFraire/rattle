@@ -263,10 +263,12 @@ def constant_store(parsed, functions, permissions):
 
 MANAGER_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
                 gpio_listen=4, gpio_unlisten=2, gpio_events=2,
-                   resource_claim=1, resource_valid=2, resource_release=2)
+                   resource_claim=1, resource_valid=2, resource_release=2,
+                   dma_start=4, dma_poll=3, dma_stop=3, dma_buffer=4,
+                   dma_listen=4, dma_unlisten=3, dma_events=3)
 
 
-def build(path, source, permissions, base, fold_gpio=True, client=False):
+def build(path, source, permissions, base, fold_gpio=True, client=False, fold_dma=False):
     rt = path.with_suffix('.rt')
     prefix = 'gpio_api.rt' if client else 'bus.rt'
     imports = list(MANAGER_API) if client else BUS
@@ -300,6 +302,9 @@ def build(path, source, permissions, base, fold_gpio=True, client=False):
                             'dsb', 'bx lr', f'.size {name}, .-{name}', f'1: .word {addr}, {mask}']
             if fold_gpio and re.fullmatch(r'pin[0-9]+_(read|write)', name):
                 body = checked(name, fn, funcs, permissions) or body
+            if fold_dma:
+                from dma_lower import specialize
+                body = specialize(name, fn, body)
             code.extend(body)
     asm = path.with_suffix('.s')
     asm.write_text('\n'.join(code)+'\n')

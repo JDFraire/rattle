@@ -46,9 +46,20 @@ vectors:
 .word fault
 .endr
 .else
+.ifdef RATTLE_DMA
+.rept 14
+.word fault
+.endr
+.word dma_irq0, dma_irq1, dma_irq2, dma_irq3, dma_irq4, dma_irq5, dma_irq6, dma_irq7
+.word dma_irq8, dma_irq9, dma_irq10, dma_irq11, dma_irq12, dma_irq13, dma_irq14, dma_irq15
+.rept 144
+.word fault
+.endr
+.else
 .rept 174
 .word fault
 .endr
+.endif
 .endif
 .endif
 
@@ -78,6 +89,9 @@ reset:
     dsb
     isb
 
+.ifdef RATTLE_DMA
+    .include "dma_demo.s"
+.else
 .ifdef GPIO_SHARED
     b shared_reset
 .else
@@ -171,6 +185,7 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
 .endif
 .endif
 .endif

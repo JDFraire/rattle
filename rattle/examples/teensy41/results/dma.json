@@ -1,0 +1,11 @@
+{
+  "channels": 32,
+  "completion_vectors": 16,
+  "routes": 7,
+  "registers_checked": 396,
+  "image_bytes": 11744,
+  "state_bytes": 508,
+  "observed_stack_bytes": 168,
+  "hex_sha256": "a8e286cb377cd8e3bcd0083c812f80a7abf18ca3f145f8b3c408bbba4e4c0468",
+  "physical_validation": false
+}

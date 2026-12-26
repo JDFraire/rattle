@@ -20,6 +20,7 @@ class Profile:
     roots: tuple = ()
     pads: tuple = ()
     uses: tuple = ()
+    requests: tuple = ()
 
 
 def board(diagnostic=None):
@@ -90,6 +91,16 @@ def inventory(regs, blocks, routes, profiles, shared=False):
         if p.dma:
             users.update(('DMA0', 'DMAMUX'))
             clocks.add('dma')
+        if p.requests:
+            from dma import FIFO
+            require(len(p.requests) == len(p.dma), 'missing DMA binding')
+            for request in p.requests:
+                if request == 'copy':
+                    continue
+                require(request in FIFO and FIFO[request][1] in p.blocks, 'wrong DMA peripheral')
+                key = 'source:'+str(FIFO[request][0])
+                require(key not in exclusive, 'duplicate DMAMUX source')
+                exclusive.add(key)
         if p.irq:
             users.add('NVIC')
         if clocks or p.roots:
@@ -182,10 +193,32 @@ def policies(name, bus):
 
 if __name__ == '__main__':
     name, = sys.argv[1:]
-    plan = tables(*catalog(), board(name))
+    args = catalog()
+    managed = name in ('i2s','dma')
+    if managed:
+        from dma import engine, plans
+        profiles = plans(name, Profile, board)
+    else:
+        profiles = board(name)
+    plan = tables(*args, profiles)
+    if managed:
+        plan += engine(args[0], profiles, name == 'dma')
     src = OUT/(name+'_plan.s')
     src.write_text(plan+Path('resources.s').read_text())
     asm = src.with_suffix('.o')
     subprocess.run([CROSS+'as', '-mcpu=cortex-m7', '-mthumb', '-o', asm, src], check=True)
-    policy = policies(name, mir('bus.rt', OUT/(name+'_resource_bus.rtm')))
-    subprocess.run([CROSS+'ld', '-r', '-o', OUT/(name+'_manager.o'), asm, policy], check=True)
+    bus = mir('bus.rt', OUT/(name+'_resource_bus.rtm'))
+    objects = [policies(name, bus)]
+    if managed:
+        path = OUT/(name+'_dma_policy')
+        build(path, Path('dma_policy.rt').read_text(), set(), bus, fold_dma=True)
+        objects.append(path.with_suffix('.o'))
+        if name == 'dma':
+            path = OUT/'dma_shared_irq'
+            build(path, Path('gpio_owner.rt').read_text(), set(), bus)
+            objects.append(path.with_suffix('.o'))
+        path = OUT/(name+'_dma_client')
+        build(path, Path('dma_client.rt').read_text(), set(),
+              mir('gpio_api.rt', OUT/(name+'_dma_api.rtm')), client=True)
+        objects.append(path.with_suffix('.o'))
+    subprocess.run([CROSS+'ld', '-r', '-o', OUT/(name+'_manager.o'), asm, *objects], check=True)
