@@ -1,5 +1,7 @@
 # Blink directo para Teensy 4.1
 
+[Seguimiento del proyecto](../PENDIENTES.md) · [Auditoría de periféricos](../PERIFERICOS.md) · [Criterios de cierre](../CRITERIOS.md)
+
 Esta variante genera un HEX para una placa estándar desbloqueada con i.MX RT1062. Solo necesita el compilador Rattle, Python, Make y GNU Binutils para Arm. No compila C ni C++, no enlaza bibliotecas de Arduino o PJRC y no requiere instalar Teensyduino. Se conserva el cargador físico de la placa.
 
 ## Compilar en Linux x86-64 con AVX2

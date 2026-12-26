@@ -1,0 +1,86 @@
+# Seguimiento de Rattle en Teensy 4.1
+
+[Auditoría de periféricos](PERIFERICOS.md) · [Criterios de cierre y ficha reutilizable](CRITERIOS.md) · [Compilación y pruebas](peripherals/README.md)
+
+**Prioridad actual** — Completar la capa de hardware (HAL) antes del RTOS. Los contratos se escriben junto con cada función. La meta es compilar aplicaciones desde Rattle sin Teensyduino y separar el código de la placa, el i.MX RT1062 y el Cortex-M7.
+
+**Línea base del 26 de diciembre de 2026** — Revisión [9fc02c6](https://github.com/JDFraire/rattle/commit/9fc02c6a6f06c916a37964025a9eb058edc0c5bd). Hay cinco imágenes de diagnóstico. Ningún controlador ha completado los doce criterios de cierre. Todas las pruebas físicas figuran pendientes en la [matriz generada](results/coverage.csv).
+
+## Qué hacer primero
+
+| ID | Pendiente | Evidencia que permite avanzar |
+|---|---|---|
+| T01 | Repetir el arranque con alimentación en frío y medir Blink en el pin 13 | Captura de 60 s, frecuencia, ciclo útil y dispersión con [capture.py](capture.py). Comparar con el control C++ |
+| T02 | Probar LPUART6 con un adaptador de 3.3 V | Registro de eco a 115200 8N1, inactividad, error y recuperación |
+| T03 | Validar I²S en SAI1 con el puente digital 7–8, sin códec | Capturas de MCLK, BCLK, LRCLK y datos para 44.1 y 48 kHz. Verificar canales, continuidad y errores de DMA |
+| T04 | Probar ENET1 en la placa con PHY y conector de red | Identificación del PHY, enlace y reconexión. Comprobar por separado RX/TX con tramas reales y propiedad de buffers |
+| T05 | Completar las transacciones SPI e I²C y la adquisición ADC | Dispositivo de referencia, transferencia correcta, fallo inducido y reinicio sin perder otros recursos |
+| T06 | Implementar interrupciones y arbitraje de recursos comunes | Conflicto de pin o DMA rechazado, prioridades de IRQ, tiempo máximo de espera y liberación verificables |
+
+Estas pruebas son independientes. Consultar las [instrucciones de cableado](peripherals/README.md) antes de cargar cada HEX. Retirar el puente I²S al cambiar de prueba. Una carga reemplaza la aplicación instalada.
+
+## Hitos propuestos
+
+Los números de versión sirven para organizar el trabajo. Las casillas marcadas registran resultados concretos, incluso si el hito completo sigue abierto.
+
+### v0.1 · Compilación y arranque independientes
+
+- [x] B01. Comparar Blink no bloqueante en C++ y Rattle con puente C++. Las [imágenes de control](results/test.json) coinciden byte por byte.
+- [x] B02. Ejecutar Blink con [arranque propio](baremetal/README.md) y emisión Thumb-2 para un subconjunto de MIR.
+- [x] B03. Generar acceso a registros desde datos NXP fijados por versión y comprobar los anchos de transferencia en emulación.
+- [ ] B04. Ampliar el backend con enteros de 8 a 64 bits, aritmética, ciclos, tipos compuestos, préstamos, llamadas entre módulos y asignación de registros. Probar AAPCS32, pila y casos límite.
+- [ ] B05. Integrar el backend al compilador, producir ELF directamente y regenerar el catálogo de forma separada. Repetir la compilación sin Python como traductor ni SDK externo en la ruta de aplicación.
+- [ ] B06. Implementar el runtime mínimo. Inicializar .data y .bss, vectores, excepciones y relojes. Migrar el arranque a Rattle y auditar el ensamblador residual. Validar el perfil de 600 MHz por separado.
+- [ ] B07. Cubrir MMIO volátil, barreras, atómicos, FPU y DSP. Contrastar el código generado con pruebas de instrucciones y llamadas.
+
+### v0.2 · Drivers nativos por instancia
+
+- [x] H01. Inventariar los 117 bloques del SVD y ejercitar los accesos en memoria emulada. La relación entre instancias y pines se detalla en la [auditoría](PERIFERICOS.md).
+- [x] H02. Generar cinco HEX para Blink, UART, enlace Ethernet e I²S a dos frecuencias. Véanse los [resultados generales](results/peripherals.json) y de [audio](results/audio.json).
+- [ ] H03. Completar cada fila de la auditoría con su API, contratos, inicialización, operación, errores y cierre. Separar las instancias con avances diferentes.
+- [ ] H04. Documentar recursos dedicados, funciones internas, pines compartidos, variantes de placa y accesorios. Justificar cualquier exclusión con referencia al esquema o manual.
+- [ ] H05. Verificar convivencia entre I²S, Ethernet y SDIO bajo carga. Medir pérdidas, latencia, uso de RAM, conflictos de DMA, reloj y caché.
+
+### v0.3 · Garantías de hardware y concurrencia
+
+- [x] V01. Comprobar contratos de [Blink](src/lib.rt), [políticas compartidas](peripherals/policy.rt) y [audio](peripherals/audio_policy.rt). Incluir mutaciones que deben fallar.
+- [ ] V02. Especificar estados del periférico, dueño de cada recurso, precondiciones, efectos, cancelación y salida ante fallos. Documentar las hipótesis sobre hardware y código unsafe.
+- [ ] V03. Modelar registros con efectos al leer o escribir, cambios asíncronos y transferencias CPU–DMA. Probar exclusión, coherencia, límites y seguridad ante interrupciones.
+- [ ] V04. Modelar las instrucciones Thumb usadas y demostrar que el código generado preserva la semántica del MIR. Registrar la frontera de confianza por firmware.
+- [ ] V05. Analizar cotas de pila y tiempos de ejecución en el peor caso, incluidos cachés, arbitraje de memoria, DMA e interrupciones. Separar las cotas demostradas de los máximos observados.
+
+### v0.4 · Validación y rendimiento
+
+- [ ] M01. Ejecutar T01–T06, ampliar las pruebas a todas las instancias aplicables y completar una [ficha de cierre](CRITERIOS.md) por instancia y modo.
+- [ ] M02. Comparar con Teensyduino y C/C++ bare metal. Añadir Rust embebido y FreeRTOS cuando haya una carga equivalente. Medir flash, RAM, pila máxima, ciclos, latencia, jitter, consumo, compilación y tiempo de prueba formal.
+- [ ] M03. Evaluar la meta propuesta de quedar dentro del 5 % de C optimizado en tiempo de ejecución. Fijar presupuestos por caso antes de medir. Preservar las garantías al optimizar.
+- [ ] M04. Automatizar regresiones en banco, compilaciones reproducibles, captura de fallos y trazabilidad de cada imagen con su revisión, configuración y hash.
+
+| Referencia de Blink | Flash | Qué se comparó |
+|---|---:|---|
+| [Teensyduino y USB Serial](results/test.json) | 21 504 B | C++ y Rattle con puente |
+| [Teensyduino sin USB](results/no-usb.json) | 16 384 B | Control adaptado con dos ajustes |
+| [Arranque independiente](results/baremetal.json) | 6 080 B | GPIO y GPT en ensamblador |
+| [HAL en Rattle](results/peripherals.json) | 7 072 B | Accesos generados y llamadas a drivers |
+
+Los servicios y el arranque varían. Estos tamaños no permiten concluir que un lenguaje sea más rápido. Conservar los [tiempos de compilación originales](results/bench.json) y registrar nuevas series por separado.
+
+### v0.5 · Primer RTOS, después de la HAL
+
+- [ ] K01. Revisar los cierres de la HAL aplicable a la placa. Resolver bloqueos de temporización, memoria e interrupciones antes de integrar el kernel.
+- [ ] K02. Arrancar dos tareas con pila estática, prioridades distintas, SysTick y cambio de contexto PendSV. Comprobar la selección de tarea y la preservación del contexto.
+- [ ] K03. Evolucionar del planificador cooperativo al preventivo. Añadir canales, exclusión mutua, herencia de prioridad, detección de interbloqueos y aislamiento MPU.
+- [ ] K04. Analizar plazos y presupuestos de CPU y memoria. Probar recuperación, bajo consumo y trazabilidad de fallos con cargas reproducibles.
+
+### Herramientas y portabilidad
+
+- [ ] X01. Preparar CLI, gestión de dependencias, simulación, depuración, perfilado, informes de garantías e integración con VS Code.
+- [ ] X02. Diseñar carga USB y actualización por Ethernet con autenticación, recuperación de imagen e interrupción de energía en banco.
+- [ ] X03. Separar HAL, arquitectura, chip y placa. Probar primero otro Cortex-M7 y evaluar M4, M33 y RISC-V con los mismos contratos públicos.
+
+## Cómo actualizar el seguimiento
+
+1. Elegir un ID y delimitar instancia, modo y placa. Copiar la ficha de [criterios](CRITERIOS.md) cuando empiece el trabajo.
+2. En la misma revisión que el cambio, enlazar la ficha desde la auditoría y anotar estado, siguiente prueba y bloqueos. Mantener abiertas las casillas sin evidencia.
+3. Regenerar las pruebas según la [guía](peripherals/README.md). La tabla de registros se genera en `out/coverage.csv` y se compara con `results/coverage.csv`. Registrar decisiones y mediciones físicas en las fichas.
+4. Marcar un hito como terminado solo cuando todas sus tareas aplicables estén resueltas. Reabrir el criterio afectado si cambia un contrato, reloj, ruta, compilador o supuesto de hardware que invalide su evidencia.

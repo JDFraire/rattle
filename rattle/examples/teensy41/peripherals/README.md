@@ -1,5 +1,7 @@
 # Periféricos de Teensy 4.1 desde Rattle
 
+[Seguimiento del proyecto](../PENDIENTES.md) · [Auditoría de periféricos](../PERIFERICOS.md) · [Criterios de cierre](../CRITERIOS.md)
+
 El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062. El segundo genera funciones para habilitar relojes, seleccionar rutas y manejar GPIO. Cada aplicación incluye los recursos que pide. El tercer nivel son los drivers de protocolo. Hay firmwares de prueba para GPT1, GPIO, LPUART6, I²S y el enlace Ethernet nativo. No hay RTOS ni dependencia de Teensyduino.
 
 | Nivel | Cobertura de esta revisión | Validación |

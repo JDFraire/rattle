@@ -1,5 +1,7 @@
 # Blink en Teensy 4.1 con Rattle y Teensyduino
 
+[Seguimiento del proyecto](PENDIENTES.md) · [Auditoría de periféricos](PERIFERICOS.md) · [Criterios de cierre](CRITERIOS.md)
+
 La [capa de periféricos en Rattle](peripherals/README.md) incluye los ejemplos independientes de Blink, UART, I²S y Ethernet nativo.
 
 Para compilar sin Teensyduino, sigue la [ruta independiente para Cortex-M7](baremetal/README.md). Esta página documenta el control de referencia.
