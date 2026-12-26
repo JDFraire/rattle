@@ -1,0 +1,25 @@
+{
+  "cpp": {
+    "flash_image": 16384,
+    "static_dtcm": 3232,
+    "static_ram2": 0,
+    "itcm_reserved": 32768,
+    "setup": 40,
+    "loop": 68,
+    "calls": 20009,
+    "edges": 5708,
+    "sha256": "0587affec034ea328bf34b44c8aaa300e564917002f9733f316ca19f1aecf193"
+  },
+  "rattle": {
+    "flash_image": 16384,
+    "static_dtcm": 3232,
+    "static_ram2": 0,
+    "itcm_reserved": 32768,
+    "setup": 40,
+    "loop": 68,
+    "calls": 20009,
+    "edges": 5708,
+    "sha256": "0587affec034ea328bf34b44c8aaa300e564917002f9733f316ca19f1aecf193"
+  },
+  "identical_hex": true
+}

@@ -1,5 +1,7 @@
 # Blink en Teensy 4.1 con Rattle y Teensyduino
 
+Para compilar sin Teensyduino, sigue la [ruta independiente para Cortex-M7](baremetal/README.md). Esta página documenta el control de referencia.
+
 El LED integrado del pin 13 arranca apagado. La primera llamada a `loop()` que observa al menos 500 ms desde el último cambio invierte el nivel. Sin retrasos apreciables del bucle, el periodo esperado es 1 s y el ciclo útil 50 %. Si el bucle se retrasa, hace un solo cambio y reinicia la cuenta. No recupera flancos perdidos.
 
 ## Qué se ejecuta

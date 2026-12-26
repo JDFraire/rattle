@@ -1,0 +1,9 @@
+{
+  "flash_image": 6080,
+  "stack_reservation": 1024,
+  "static_data": 0,
+  "blink_code": 30,
+  "sha256": "4987f3a7569a390cd04594a03fe8eb13b4001def98ddbb139a90cfe95c53da22",
+  "calls": 20009,
+  "edges": 5708
+}
