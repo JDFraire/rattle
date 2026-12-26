@@ -93,6 +93,8 @@ class Scalar(Reader):
                 return 'copy', dst, self.arg()
             require(tag == 2, 'rvalue')
             code = self.number()
+            if code in (0, 1):
+                self.expect(bytes([0]))  # MIR Strict. Never accept wrapping or saturating here.
             require(self.kind() == 'word', 'binop type')
             return 'bin', dst, code, self.arg(), self.arg()
         if op == 8:
@@ -162,7 +164,12 @@ def function(name, parsed, functions, permissions, exporting):
                 operator, a, b = args
                 load(a, 0, ready)
                 load(b, 1, ready)
-                if operator in OPS:
+                if operator in (0, 1):
+                    # Preserve strict u32 overflow semantics even in an unchecked caller.
+                    insn, ok = ('adds', 'bcc') if operator == 0 else ('subs', 'bcs')
+                    code.extend([insn+' r0, r0, r1', ok+' 1f', 'udf #0', '1:'])
+                    save(dst, 'word', ready)
+                elif operator in OPS:
                     code.append(OPS[operator]+' r0, r0, r1')
                     save(dst, 'word', ready)
                 else:
@@ -254,14 +261,15 @@ def constant_store(parsed, functions, permissions):
     return stores[0] if stores else None
 
 
-GPIO_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
-                gpio_listen=4, gpio_unlisten=2, gpio_events=2)
+MANAGER_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
+                gpio_listen=4, gpio_unlisten=2, gpio_events=2,
+                   resource_claim=1, resource_valid=2, resource_release=2)
 
 
 def build(path, source, permissions, base, fold_gpio=True, client=False):
     rt = path.with_suffix('.rt')
     prefix = 'gpio_api.rt' if client else 'bus.rt'
-    imports = list(GPIO_API) if client else BUS
+    imports = list(MANAGER_API) if client else BUS
     rt.write_text(Path(prefix).read_text()+'\n'+source)
     items, tail = mir(rt, path.with_suffix('.rtm'))
     require(items[:len(imports)] == base[0] and tail == base[1] and
@@ -272,7 +280,7 @@ def build(path, source, permissions, base, fold_gpio=True, client=False):
             require(name not in BUS, 'reserved MMIO name')
             signature = parse(data)
         elif client:
-            signature = (['word']*GPIO_API[name], 'word', [], [])
+            signature = (['word']*MANAGER_API[name], 'word', [], [])
         elif name.startswith('load'):
             signature = (['word'], 'word', [], [])
         else:

@@ -85,15 +85,24 @@ reset:
     .include "gpio_irq.s"
 .else
 .ifdef RATTLE_I2S
+    bl resource_boot
+    cmp r0, #0
+    beq fault
     .include "i2s.s"
 .else
 .ifdef RATTLE_ENET
+    bl resource_boot
+    cmp r0, #0
+    beq fault
     .include "enet.s"
 .else
 .ifdef RATTLE_IO
     .include "poll.s"
 .else
 .ifdef RATTLE_UART
+    bl resource_boot
+    cmp r0, #0
+    beq fault
     bl serial_init
 1:  bl serial_echo
     b 1b

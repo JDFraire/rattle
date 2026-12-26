@@ -81,7 +81,8 @@ class Machine:
     def invoke(self, name, *args, masked=0):
         u = self.u
         self.log.clear()
-        addr = self.sym['gpio_'+name] if isinstance(name, str) else self.vectors[16+name]
+        addr = (self.sym[name if name.startswith('resource_') else 'gpio_'+name]
+                if isinstance(name, str) else self.vectors[16+name])
         for reg, value in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), args):
             u.reg_write(reg, value)
         u.reg_write(UC_ARM_REG_PRIMASK, masked)

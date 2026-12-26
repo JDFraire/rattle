@@ -15,6 +15,6 @@
   "mux_options": 459,
   "clock_gates": 119,
   "uart_status_cases": 4,
-  "uart_image": 7088,
-  "enet_image": 9440
+  "uart_image": 8160,
+  "enet_image": 10528
 }

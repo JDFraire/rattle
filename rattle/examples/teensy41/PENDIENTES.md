@@ -8,6 +8,8 @@
 
 **Avance de GPIO** — [Ficha IO01 e IO02A](peripherals/GPIO.md). Tres imágenes adicionales para interrupciones, [gestor compartido](peripherals/GPIO_COMPARTIDO.md), siete modos de pin y cinco disparadores en 55 rutas normales y 55 rápidas. Las cifras de la línea base corresponden a la revisión anterior.
 
+**Propiedad de recursos** — [Interfaz y límites de la demostración](peripherals/RECURSOS.md). GPIO, UART, I²S y Ethernet usan el mismo gestor en sus diagnósticos. SPI e I²C ya tienen perfiles de reserva.
+
 ## Qué hacer primero
 
 | ID | Pendiente | Evidencia que permite avanzar |
@@ -17,7 +19,7 @@
 | T03 | Validar I²S en SAI1 con el puente digital 7–8, sin códec | Capturas de MCLK, BCLK, LRCLK y datos para 44.1 y 48 kHz. Verificar canales, continuidad y errores de DMA |
 | T04 | Probar ENET1 en la placa con PHY y conector de red | Identificación del PHY, enlace y reconexión. Comprobar por separado RX/TX con tramas reales y propiedad de buffers |
 | T05 | Completar las transacciones SPI e I²C y la adquisición ADC | Dispositivo de referencia, transferencia correcta, fallo inducido y reinicio sin perder otros recursos |
-| T06 | Implementar interrupciones y arbitraje de recursos comunes | Conflicto de pin o DMA rechazado, prioridades de IRQ, tiempo máximo de espera y liberación verificables |
+| T06 | Completar el arbitraje en los demás drivers y medir secciones críticas | Conflicto de pin o DMA rechazado, prioridades de IRQ, tiempo máximo de espera y liberación verificables |
 
 Estas pruebas son independientes. Consultar las [instrucciones de cableado](peripherals/README.md) antes de cargar cada HEX. Retirar el puente I²S al cambiar de prueba. Una carga reemplaza la aplicación instalada.
 
@@ -52,6 +54,10 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 ### v0.3 · Garantías de hardware y concurrencia
 
 - [x] V01. Comprobar contratos de [Blink](src/lib.rt), [políticas compartidas](peripherals/policy.rt) y [audio](peripherals/audio_policy.rt). Incluir mutaciones que deben fallar.
+- [x] R01. Compartir reservas, claves y compuertas entre GPIO y perfiles de periféricos. [Pruebas cruzadas](results/resources.json) con pines, canales DMA, raíces de reloj y vectores.
+- [x] R02. Demostrar la reserva y devolución en [tablas arbitrarias](peripherals/resource_model.rt), la terminación del recorrido, la exclusión entre dos clientes y las transiciones de IRQ y compuertas.
+- [ ] R03. Probar que las listas emitidas cubren todos los conflictos y que el puente Thumb implementa el modelo. Cubrir fallos asíncronos, eventos y barreras.
+- [ ] R04. Completar perfiles por instancia, cancelación segura de DMA, entrega de IRQ ajenas a GPIO y validación del apagado antes de liberar. Comparar el costo de reserva y cierre.
 - [ ] V02. Especificar estados del periférico, dueño de cada recurso, precondiciones, efectos, cancelación y salida ante fallos. Documentar las hipótesis sobre hardware y código unsafe.
 - [ ] V03. Modelar registros con efectos al leer o escribir, cambios asíncronos y transferencias CPU–DMA. Probar exclusión, coherencia, límites y seguridad ante interrupciones.
 - [ ] V04. Modelar las instrucciones Thumb usadas y demostrar que el código generado preserva la semántica del MIR. Registrar la frontera de confianza por firmware.

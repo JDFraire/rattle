@@ -10,6 +10,7 @@ El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062.
 | Relojes | 119 nombres de compuertas CCM | Escritura que conserva otros campos, sin modelar PLL o frecuencia |
 | Pines | 55 GPIO y 459 opciones digitales de multiplexado | Entrada, salida, lectura, nivel, mux, control eléctrico y selector de entrada emulados |
 | [GPIO con IRQ](GPIO.md) | 55 pines con banco normal o rápido, entrada, salida y drenador abierto | 110 rutas emuladas, dos HEX con interrupción en pin 2 y LED en pin 13 |
+| [Propiedad común](RECURSOS.md) | Perfiles de UART, I²S, Ethernet, SPI e I²C con arbitraje frente a GPIO | Contratos de reserva y cierre, 196 parejas de perfiles y 324 conflictos de pin |
 | [Gestor de GPIO](GPIO_COMPARTIDO.md) | Claves por pin, relojes compartidos y nueve vectores | Dos entradas simultáneas en IRQ 157, conteo por propietario y comparación con C++ |
 | Blink | Pin 13, GPT1 a 1 kHz, cambio a los 500 ms | 20 009 consultas, 5 708 cambios con contador simulado |
 | UART | LPUART6, RX 0, TX 1, 115200 8N1 nominal | Inicialización, cuatro combinaciones de estado y eco de un byte en emulación |

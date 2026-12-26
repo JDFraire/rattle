@@ -216,7 +216,7 @@ def uart_image():
         require(int.from_bytes(image[0x1004:0x1008], 'little') == entry, 'UART IVT')
     u = Uc(UC_ARCH_ARM, UC_MODE_MCLASS | UC_MODE_THUMB)
     u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
-    u.mem_map(0x60000000, 8192, UC_PROT_READ | UC_PROT_EXEC)
+    u.mem_map(0x60000000, (len(image)+4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
     u.mem_write(0x60000000, image)
     for base in (0x2027f000, 0xe000e000, 0x400fc000, 0x401f8000, 0x40198000):
         u.mem_map(base, 4096)

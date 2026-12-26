@@ -11,6 +11,9 @@ source = Path('policy.rt').resolve()
 audio = Path("audio_policy.rt").resolve()
 gpio = Path('gpio_policy.rt').resolve()
 owner = Path('gpio_owner.rt').resolve()
+manager = Path('resource.rt').resolve()
+model = Path('resource_model.rt').resolve()
+proofs = [Path('proofs/'+name+'.antt').resolve() for name in ('Lib', 'Invariants')]
 os.chdir('..')
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
@@ -25,6 +28,23 @@ with tempfile.TemporaryDirectory() as d:
     mutant.write_text(gpio.read_text().replace('0x1b000', '0x13000'))
     check(root, mutant, True, 'GPIO pull-up replaced with pull-down')
     check(root, owner, False, 'GPIO ownership and interrupt selection')
-    mutant.write_text(owner.read_text().replace(
+    check(root, manager, False, 'shared resource policies')
+    combined = root/'manager.rt'
+    combined.write_text(manager.read_text()+'\n'+owner.read_text()+'\n'+model.read_text())
+    check(root, combined, False, 'resource transactions and conflict scan', proofs)
+    mutant.write_text(manager.read_text().replace(
         'if held == presented { 1 }\n    else { 0 }', 'if held == presented { 1 }\n    else { 1 }'))
-    check(root, mutant, True, 'GPIO foreign ticket accepted')
+    check(root, mutant, True, 'foreign ticket accepted')
+    for before, after, label in [
+        ('else if blocked != 0 { 0 }', 'else if blocked != 0 { 1 }', 'conflicting bundle'),
+        ('else if peer != 0 { 1 }', 'else if peer != 0 { 0 }', 'skipped peer'),
+        ('{ candidate } else { 0 }', '{ candidate } else { candidate }', 'failed setup published'),
+        ('{ 0 } else { users - 1 }', '{ 0 } else { users }', 'leaked gate'),
+    ]:
+        if manager.read_text().count(before) != 1:
+            raise ValueError('mutation site changed: '+label)
+        mutant.write_text(manager.read_text().replace(before, after))
+        check(root, mutant, True, label)
+    mutant.write_text(combined.read_text().replace(
+        '    ticket\n}', '    if ticket == 0 { *last = 0; }\n    ticket\n}', 1))
+    check(root, mutant, True, 'epoch lost', proofs)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Fixed AAPCS interface to the one GPIO manager in the image.
+// Fixed AAPCS interface to the one resource manager in the image.
 unsafe extern "C" {
     fn gpio_claim(pin: u32, fast: u32, mode: u32) -> u32;
     fn gpio_release(pin: u32, ticket: u32) -> u32;
@@ -8,4 +8,7 @@ unsafe extern "C" {
     fn gpio_listen(pin: u32, ticket: u32, trigger: u32, priority: u32) -> u32;
     fn gpio_unlisten(pin: u32, ticket: u32) -> u32;
     fn gpio_events(pin: u32, ticket: u32) -> u32;
+    fn resource_claim(profile: u32) -> u32;
+    fn resource_valid(profile: u32, ticket: u32) -> u32;
+    fn resource_release(profile: u32, ticket: u32) -> u32;
 }

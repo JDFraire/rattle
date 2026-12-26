@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: Apache-2.0
+// Specification harness. One arbitrary owner, an intersecting peer and the
+// fold of the remaining conflicts. The peer cannot be mutated through &u32.
+#[total]
+pub fn model_claim(held: &mut u32, last: &mut u32, peer: &u32, rest: u32, ready: u32) -> u32
+    ensures { result ≡ 0 → held.new ≡ held.old }
+    ensures { result ≡ 0 → last.new ≡ last.old }
+    ensures { result ≢ 0 → held.new ≡ result }
+    ensures { result ≢ 0 → last.new ≡ result }
+    ensures { result ≢ 0 → last.old < result }
+    ensures { result ≢ 0 → peer.now ≡ 0 }
+    ensures { result ≢ 0 → rest ≡ 0 }
+    ensures { held.old ≢ 0 → result ≡ 0 }
+    ensures { ready ≢ 1 → result ≡ 0 }
+    ensures { last.old ≡ 4294967295 → result ≡ 0 }
+    ensures { held.old ≡ 0 → peer.now ≡ 0 → rest ≡ 0 → ready ≡ 1 → last.old < 4294967295 → result ≡ last.old + 1 }
+{
+    let blocked = resource_scan(rest, *peer);
+    let candidate = resource_grant(*held, blocked, *last);
+    let ticket = resource_finish(candidate, ready);
+    if ticket != 0 {
+        *held = ticket;
+        *last = ticket;
+    }
+    ticket
+}
+
+#[total]
+pub fn model_close(held: &mut u32, ticket: u32, stopped: u32)
+    ensures { ticket ≡ held.old → stopped ≡ 1 → held.new ≡ 0 }
+    ensures { ticket ≢ held.old → held.new ≡ held.old }
+    ensures { stopped ≢ 1 → held.new ≡ held.old }
+{
+    *held = resource_revoke(*held, ticket, stopped);
+}
+
+// Starting empty, even an arbitrary choice of initial epoch cannot give
+// simultaneous ownership to two overlapping bundles.
+#[total]
+pub fn model_exclusion(epoch: u32, first_ok: u32, second_ok: u32) -> u32
+    ensures { result ≡ 0 }
+{
+    let mut last = epoch;
+    let mut first = 0;
+    let mut second = 0;
+    model_claim(&mut first, &mut last, &second, 0, first_ok);
+    model_claim(&mut second, &mut last, &first, 0, second_ok);
+    if first != 0 { second } else { 0 }
+}
+
+#[total]
+pub fn model_reopen(epoch: u32, stale: u32) -> u32
+    requires { stale ≤ epoch }
+    ensures { result ≡ 0 }
+{
+    let mut last = epoch;
+    let mut held = stale;
+    model_close(&mut held, stale, 1);
+    model_claim(&mut held, &mut last, &0, 0, 1);
+    resource_permit(held, stale)
+}
+
+#[total]
+pub fn model_gate_rollback(users: u32) -> u32
+    ensures { result ≡ users }
+{
+    let next = resource_inc(users);
+    if next == 0 { users } else { resource_dec(next) }
+}
+
+// A successful owner write changes just the selected element of an arbitrary
+// table. A denial leaves the entire table and epoch untouched.
+ghost { from native.List use get_or, get_elem? as owner_at, set as replace_owner };
+#[total]
+pub fn model_table(owners: &mut [u32], index: usize, last: &mut u32, blocked: u32, ready: u32) -> u32
+    ensures { result ≡ 0 → owners.new ≡ owners.old }
+    ensures { result ≡ 0 → last.new ≡ last.old }
+    ensures { result ≢ 0 → owner_at owners.old index ≡ Some 0 }
+    ensures { result ≢ 0 → owners.new ≡ replace_owner owners.old index result }
+    ensures { result ≢ 0 → last.new ≡ result }
+    ensures { result ≢ 0 → last.old < result }
+    ensures { length owners.old ≤ index → result ≡ 0 }
+    ensures { blocked ≢ 0 → result ≡ 0 }
+    ensures { index < length owners.old → owner_at owners.old index ≡ Some 0 → blocked ≡ 0 → ready ≡ 1 → last.old < 4294967295 → result ≡ last.old + 1 }
+    ensures { ready ≢ 1 → result ≡ 0 }
+{
+    if index >= owners.len() { 0 } else {
+        let candidate = resource_grant(owners[index], blocked, *last);
+        let ticket = resource_finish(candidate, ready);
+        if ticket != 0 {
+            owners[index] = ticket;
+            *last = ticket;
+        }
+        ticket
+    }
+}
+
+#[total]
+pub fn model_scan(owners: &[u32], peers: &[usize]) -> usize
+    ensures { result ≤ length peers.now }
+    ensures { (j : ℕ) → j < result → owner_at owners.now (get_or peers.now j 0) ≡ Some 0 }
+    ensures { result < length peers.now → owner_at owners.now (get_or peers.now result 0) ≢ Some 0 }
+{
+    let mut i = 0;
+    while i < peers.len() {
+        if peers[i] >= owners.len() { return i; }
+        if resource_scan(0, owners[peers[i]]) != 0 { return i; }
+        i += 1;
+    }
+    i
+}
+
+#[total]
+pub fn model_transaction(owners: &mut [u32], index: usize, last: &mut u32, peers: &[usize], ready: u32) -> u32
+    ensures { result ≡ 0 → owners.new ≡ owners.old }
+    ensures { result ≡ 0 → last.new ≡ last.old }
+    ensures { result ≢ 0 → owner_at owners.old index ≡ Some 0 }
+    ensures { result ≢ 0 → owners.new ≡ replace_owner owners.old index result }
+    ensures { result ≢ 0 → last.new ≡ result }
+    ensures { result ≢ 0 → last.old < result }
+    ensures { index < length owners.old → owner_at owners.old index ≡ Some 0 → ((j : ℕ) → j < length peers.now → owner_at owners.old (get_or peers.now j 0) ≡ Some 0) → ready ≡ 1 → last.old < 4294967295 → result ≡ last.old + 1 }
+    ensures { result ≢ 0 → (j : ℕ) → j < length peers.now → owner_at owners.old (get_or peers.now j 0) ≡ Some 0 }
+    ensures { ready ≢ 1 → result ≡ 0 }
+{
+    let blocked = if model_scan(owners, peers) == peers.len() { 0 } else { 1 };
+    model_table(owners, index, last, blocked, ready)
+}
+
+#[total]
+pub fn model_return(owners: &mut [u32], index: usize, ticket: u32, stopped: u32) -> u32
+    ensures { result ≡ 0 → owners.new ≡ owners.old }
+    ensures { result ≢ 0 → owner_at owners.old index ≡ Some ticket }
+    ensures { result ≢ 0 → owners.new ≡ replace_owner owners.old index 0 }
+    ensures { result ≢ 0 → ticket ≢ 0 }
+    ensures { index < length owners.old → owner_at owners.old index ≡ Some ticket → ticket ≢ 0 → stopped ≡ 1 → result ≡ 1 }
+    ensures { stopped ≢ 1 → result ≡ 0 }
+    ensures { length owners.old ≤ index → result ≡ 0 }
+{
+    if index >= owners.len() { 0 } else {
+        let old = owners[index];
+        let next = resource_revoke(old, ticket, stopped);
+        if old == next { 0 } else {
+            owners[index] = next;
+            1
+        }
+    }
+}
+
+// Projection onto any one gate in the duplicate-free list. A failure at or
+// before its position never acquires it. A later failure rolls it back.
+#[total]
+pub fn model_gate(users: u32, position: usize, acquired: usize, count: usize, ready: u32) -> u32
+    requires { acquired ≤ count }
+    ensures { position ≥ count → result ≡ users }
+    ensures { acquired < count → result ≡ users }
+    ensures { ready ≢ 1 → result ≡ users }
+    ensures { users ≡ 4294967295 → result ≡ users }
+    ensures { position < count → acquired ≡ count → ready ≡ 1 → users < 4294967295 → result ≡ users + 1 }
+{
+    if position >= acquired { users } else {
+        let next = resource_inc(users);
+        if next == 0 { users }
+        else if acquired < count { resource_dec(next) }
+        else if ready != 1 { resource_dec(next) }
+        else { next }
+    }
+}
+
+// Shared-vector lifecycle. The first owner snapshots the NVIC byte and
+// successors must request the same priority. Foreign tickets cannot attach.
+#[total]
+pub fn model_listen(held: u32, key: u32, users: &mut u32, priority: &mut u32,
+                    saved: &mut u32, request: u32, subscribed: &mut bool) -> u32
+    ensures { result ≡ 0 → users.new ≡ users.old }
+    ensures { result ≡ 0 → priority.new ≡ priority.old }
+    ensures { result ≡ 0 → saved.new ≡ saved.old }
+    ensures { result ≡ 0 → subscribed.new ≡ subscribed.old }
+    ensures { held ≢ key → result ≡ 0 }
+    ensures { held ≡ 0 → result ≡ 0 }
+    ensures { subscribed.old ≡ true → result ≡ 0 }
+    ensures { result ≢ 0 → subscribed.new ≡ true }
+    ensures { result ≢ 0 → users.new ≡ users.old + 1 }
+    ensures { result ≢ 0 → priority.new ≡ request }
+    ensures { result ≢ 0 → users.old ≡ 0 → saved.new ≡ priority.old }
+    ensures { users.old ≢ 0 → saved.new ≡ saved.old }
+    ensures { users.old ≢ 0 → priority.new ≡ priority.old }
+    ensures { users.old ≢ 0 → priority.old ≢ request → result ≡ 0 }
+    ensures { bit_and request 240 ≢ request → result ≡ 0 }
+    ensures { subscribed.old ≡ false → held ≢ 0 → held ≡ key → users.old ≡ 0 → bit_and request 240 ≡ request → result ≡ 1 }
+{
+    if *subscribed { 0 }
+    else if resource_permit(held, key) == 0 { 0 }
+    else if gpio_share(*users, *priority, request) == 0 { 0 }
+    else {
+        let next = resource_inc(*users);
+        if next == 0 { 0 } else {
+            if *users == 0 {
+                *saved = *priority;
+                *priority = request;
+            }
+            *users = next;
+            *subscribed = true;
+            1
+        }
+    }
+}
+
+#[total]
+pub fn model_detach(held: u32, key: u32, users: &mut u32, priority: &mut u32,
+                    saved: u32, subscribed: &mut bool, events: &mut u32) -> u32
+    ensures { result ≡ 0 → users.new ≡ users.old }
+    ensures { result ≡ 0 → priority.new ≡ priority.old }
+    ensures { result ≡ 0 → subscribed.new ≡ subscribed.old }
+    ensures { result ≡ 0 → events.new ≡ events.old }
+    ensures { held ≢ key → result ≡ 0 }
+    ensures { held ≡ 0 → result ≡ 0 }
+    ensures { result ≢ 0 → users.new + 1 ≡ users.old }
+    ensures { result ≢ 0 → subscribed.new ≡ false }
+    ensures { result ≢ 0 → events.new ≡ 0 }
+    ensures { result ≢ 0 → users.old ≡ 1 → priority.new ≡ saved }
+    ensures { 1 < users.old → priority.new ≡ priority.old }
+    ensures { subscribed.old ≡ true → held ≢ 0 → held ≡ key → users.old ≢ 0 → result ≡ 1 }
+{
+    if resource_permit(held, key) == 0 { 0 }
+    else if !*subscribed { 0 }
+    else if *users == 0 { 0 }
+    else {
+        *users = resource_dec(*users);
+        if *users == 0 { *priority = saved; }
+        *subscribed = false;
+        *events = 0;
+        1
+    }
+}

@@ -1,0 +1,13 @@
+-- SPDX-License-Identifier: Apache-2.0
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.blink.crate.given use model_scan-given
+from RattleGenerated.Prelude use ℕ, Some, ◌<◌, ◌≤◌, ◌-◌, ◌≡◌, length
+from native.List use get_or, get_elem?
+
+abbrev pub model_scan {𝓁} : model_scan-given {𝓁, _}
+model_scan = record {
+  loop-i = λ now. (now.i ≤ length now.peers.now) × ((j : ℕ) → j < now.i → get_elem? now.owners.now (get_or now.peers.now j 0) ≡ Some 0);
+  loop-i-measure = λ now. length now.peers - now.i;
+}

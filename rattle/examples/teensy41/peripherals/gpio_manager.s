@@ -6,10 +6,10 @@
 .section .gpio_ram,"aw",%nobits
 .balign 4
 slots:       .space 55*16     @ ticket, route, subscription (0 or 1), count
-gates:       .space 5*8       @ users, original fields
+             .space 8         @ fast dispatch expects banks+40 aligned to 32
 banks:       .space 8*8       @ subscribers, level sources
 vectors_ram: .space 9*8       @ users, original priority
-last_ticket: .space 4
+
 .if (banks-slots+64) >= 1024
 .error "bank pointer outside slot page"
 .endif
@@ -37,7 +37,7 @@ last_ticket: .space 4
 .macro authorized failure=denied
     enter \failure
     ldr r0, [r4]
-    bl gpio_permit
+    bl resource_permit
     cmp r0, #0
     beq \failure
     ldr r5, [r4, #4]
@@ -53,35 +53,29 @@ last_ticket: .space 4
 .thumb_func
 gpio_claim:
     enter
-    cmp r1, #1
-    bhi denied
+    mov r7, r0
+    mov r8, r1
+    mov r0, r1
+    mov r1, r6
+    bl gpio_request
+    cmp r0, #0
+    beq denied
+    mov r0, r7
     ldr r5, =pin_table
     ldr r5, [r5, r0, lsl #2]
     cmp r5, #0
     beq denied
-    cmp r1, #0
+    cmp r8, #0
     it ne
     addne r5, #48
-    ldr r0, [r4]
-    ldr r1, =last_ticket
-    ldr r1, [r1]
-    adds r1, #1
-    mov r2, r6
-    bl gpio_grant
+    ldr r2, =gpio_peers
+    ldr r1, [r2, r0, lsl #2]
+    bl gpio_clocks
+    mov r0, r4
+    bl resource_stage
     cmp r0, #0
     beq denied
     mov r7, r0
-    @ Always own the IOMUXC pair. Only the normal route needs a CCGR gate.
-    movs r0, #0
-    bl gate_acquire
-    cbz r0, claim_failed
-    ldr r0, [r5, #32]
-    cmp r0, #4
-    bhs check_route
-    ldr r0, [r5, #36]
-    bl gate_acquire
-    cbz r0, claim_mux_only
-check_route:
     @ Do not steal an enabled interrupt or an already driven pad. Avoid
     @ reading an unclocked normal alias when opening the fast route.
     ldr r0, [r5, #40]
@@ -105,20 +99,30 @@ open_route:
     mov r0, r6
     invoke 0
     cbz r0, claim_rollback
-    str r7, [r4]
     str r5, [r4, #4]
-    ldr r1, =last_ticket
-    str r7, [r1]
     mov r0, r7
+    mov r1, r4
+    bl resource_publish
     b done
 claim_rollback:
-    bl release_gates
+    bl gpio_clocks
+    mov r0, r2
+    bl resource_drop
     b denied
-claim_mux_only:
-    movs r0, #0
-    bl gate_release
-claim_failed:
-    b denied
+@ r2 points at a counted list. All GPIO routes need IOMUXC. Normal routes
+@ also acquire their bank. r1 is preserved for resource_stage.
+.thumb_func
+gpio_clocks:
+    ldr r2, =gpio_clock_lists
+    ldr r3, [r5, #32]
+    cmp r3, #4
+    it lo
+    addlo r2, r2, #4
+    it lo
+    addlo r2, r2, r3, lsl #2
+    bx lr
+gpio_clock_lists:
+.byte 1,0,0,0, 2,0,1,0, 2,0,2,0, 2,0,3,0, 2,0,4,0
 .thumb_func
 pad_busy:
     ldr r1, [r0, #4]
@@ -126,73 +130,6 @@ pad_busy:
     orrs r1, r2
     ldr r0, [r5, #28]
     ands r0, r1
-    bx lr
-
-@ CCGR fields are shared. Snapshot only our bits, restore on last release.
-.thumb_func
-gate_acquire:
-    ldr r1, =gates
-    add r1, r1, r0, lsl #3
-    ldr r2, =gate_table
-    add r2, r2, r0, lsl #3
-    ldrd r2, r3, [r2]
-    ldr r0, [r1]
-    cbnz r0, gate_increment
-    ldr r12, [r2]
-    and r12, r12, r3
-    str r12, [r1, #4]
-gate_increment:
-    adds r0, #1
-    str r0, [r1]
-    ldr r0, [r2]
-    orrs r0, r3
-    str r0, [r2]
-    dsb
-    ldr r0, [r2]
-    ands r0, r3
-    cmp r0, r3
-    bne gate_failed
-    movs r0, #1
-    bx lr
-gate_failed:
-    @ Drop the failed reference here. The outer claim unwinds the other gate.
-    push {r4, lr}
-    bl gate_drop
-    movs r0, #0
-    pop {r4, pc}
-
-.thumb_func
-release_gates:
-    push {r4, lr}
-    ldr r0, [r5, #32]
-    cmp r0, #4
-    bhs drop_mux
-    ldr r0, [r5, #36]
-    bl gate_release
-drop_mux:
-    movs r0, #0
-    bl gate_release
-    pop {r4, pc}
-.thumb_func
-gate_release:
-    ldr r1, =gates
-    add r1, r1, r0, lsl #3
-    ldr r2, =gate_table
-    add r2, r2, r0, lsl #3
-    ldrd r2, r3, [r2]
-.thumb_func
-gate_drop:
-    ldr r0, [r1]
-    subs r0, #1
-    str r0, [r1]
-    bne gate_done
-    ldr r0, [r2]
-    bics r0, r3
-    ldr r3, [r1, #4]
-    orrs r0, r3
-    str r0, [r2]
-    dsb
-gate_done:
     bx lr
 
 .global gpio_get, gpio_put, gpio_events
@@ -288,7 +225,7 @@ edge_mode:
     movs r0, #1
     str r0, [r4, #8]
     ldr r0, [r9]
-    adds r0, #1
+    bl resource_inc
     str r0, [r9]
     cmp r0, #1
     bne accepted
@@ -345,9 +282,13 @@ gpio_release:
     cbz r0, free_slot
     bl detach
 free_slot:
-    bl release_gates
+    bl gpio_clocks
+    mov r0, r2
+    bl resource_drop
+    mov r0, r4
+    ldr r1, [r4]
+    bl resource_clear
     movs r0, #0
-    str r0, [r4]
     str r0, [r4, #4]
     b accepted
 .thumb_func
@@ -362,8 +303,11 @@ detach:
     bics r3, r1
     strd r2, r3, [r8]
     ldr r0, [r9]
-    subs r0, #1
+    push {r4, lr}
+    bl resource_dec
+    pop {r4, lr}
     str r0, [r9]
+    cmp r0, #0
     bne 1f
     nvic 128
     str r3, [r1]
@@ -522,12 +466,8 @@ irq157_end:
 .global shared_reset
 .thumb_func
 shared_reset:
-    ldr r0, =gpio_state
-    ldr r1, =gpio_state_end
+    bl resource_reset
     movs r2, #0
-1:  str r2, [r0], #4
-    cmp r0, r1
-    blo 1b
     msr basepri, r2
     movs r0, #13
     movs r1, #1

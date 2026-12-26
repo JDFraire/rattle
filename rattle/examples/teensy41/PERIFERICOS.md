@@ -4,6 +4,8 @@
 
 El inventario inicial abarca **117 bloques** del i.MX RT1062. Incluye instancias repetidas, lógica interna y recursos de uso exclusivo de la placa. El [catálogo](peripherals/catalog.py) y las [pruebas](peripherals/test.py) cubren 6 473 registros, 12 057 funciones de acceso y 25 138 campos legibles. La cobertura física de cada driver sigue pendiente.
 
+El [gestor común de recursos](peripherals/RECURSOS.md) admite los 117 bloques como claves. GPIO, LPUART6, ENET y SAI1 lo usan en diagnósticos nativos. LPSPI4 y LPI2C1 tienen perfiles de reserva. El resto requiere declarar sus dependencias y verificar su integración antes de dar por cubierto el arbitraje.
+
 ## Cómo leer las tablas
 
 | Estado | Evidencia mínima |
@@ -62,7 +64,7 @@ El diagnóstico ENET utiliza el PHY de la versión con Ethernet y requiere el co
 
 | ID | Bloques NXP | Estado | Evidencia o alcance | Próxima prueba |
 |---|---|---|---|---|
-| SYS01 | DMA0, DMAMUX | Parcial | Dos canales en el [diagnóstico I²S](peripherals/audio_test.py) | T06. Gestionar arbitraje, cancelación, buffers circulares, coherencia y errores |
+| SYS01 | DMA0, DMAMUX | Parcial | Dos canales en el [diagnóstico I²S](peripherals/audio_test.py) | [Arbitraje por canal](results/resources.json). Faltan cancelación, buffers circulares, coherencia y errores |
 | SYS02 | CCM, CCM_ANALOG, XTALOSC24M | Parcial | Compuertas, GPT1 y perfiles de PLL para audio y red | Medir frecuencias, rechazo de perfiles incompatibles y pérdida de bloqueo |
 | SYS03 | NVIC, SystemControl, CM7_MCM | Parcial | [Arranque y vectores](baremetal/board.s). El [gestor de GPIO](peripherals/GPIO_COMPARTIDO.md) arbitra nueve vectores y conserva prioridades | T06. Añadir SysTick, PendSV, prioridades, excepciones, HardFault y diagnóstico |
 | SYS04 | MPU, FLEXRAM | Registros | Protección y partición de memoria | Probar límites ITCM/DTCM/OCRAM, protección de pila y cachés de datos e instrucciones |

@@ -60,14 +60,16 @@ def logic_args(tmp):
     return args
 
 
-def check(tmp, source, negative, label='blink'):
+def check(tmp, source, negative, label='blink', proof_files=()):
     common = ['--crate-name', 'blink', *logic_args(tmp),
               '--contracts', CACHE/'library/core/core.contracts']
     rt = HOME/'bin/rattle'
     theorem = tmp/'blink.theorem'
+    proofs = proof_files or [Path('proofs/Lib.antt')]
+    modules = [arg for file in proofs for arg in ('--antt', file.name+'='+str(file))]
     args = [rt, 'theorem', '--untracked', '--threads', '4', '--library-crates', 'core',
             '--interface', HOME/'lib/core.rti', '--codegen-interface', HOME/'lib/core.rtc',
-            '--antt', 'Lib.antt=proofs/Lib.antt', *common, '--output', theorem, source]
+            *modules, *common, '--output', theorem, source]
     if negative:
         result = subprocess.run(args, capture_output=True, text=True)
         output = result.stdout + result.stderr

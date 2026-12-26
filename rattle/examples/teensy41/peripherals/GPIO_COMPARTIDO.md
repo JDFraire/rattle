@@ -2,7 +2,7 @@
 
 [GPIO y criterios](GPIO.md) · [API de Rattle](gpio_api.rt) · [Ejemplo](gpio_demo.rt) · [Pruebas](gpio_shared_test.py) · [Resultados](../results/gpio_shared.json)
 
-**Estado de IO01 e IO02A** — Prototipo probado en emulación. Un gestor por imagen controla los pines declarados, las compuertas y las interrupciones combinadas. Los vectores 80–87 dividen GPIO1–4 en mitades de 16 bits. El vector 157 reúne GPIO6–9.
+**Estado de IO01 e IO02A** — Prototipo probado en emulación. El [gestor común de recursos](RECURSOS.md) de la imagen controla los pines declarados, las compuertas y las interrupciones combinadas. Los vectores 80–87 dividen GPIO1–4 en mitades de 16 bits. El vector 157 reúne GPIO6–9.
 
 ## Uso
 
@@ -34,7 +34,7 @@ pub unsafe fn abrir_entrada() -> u32 {
 }
 ```
 
-El [generador](gpio_shared.py) enlaza clientes con el mismo gestor y una tabla común. El diagnóstico reserva los pines 0, 2 y 13 al arrancar y deja disponible el 3. Para incluir otros pines se puede generar el ELF con `python3 gpio_shared.py --pins 0 2 3 13 14 --route 18:LPI2C1_SDA` tras preparar el índice. La ruta de otro protocolo solo participa en la detección de conflictos. El generador no la inicializa. Incluir todas las rutas en el mismo plan. El programa de diagnóstico presupone 0, 2 y 13. Los pines 42–54 requieren autorización explícita por su uso compartido con microSD y memoria.
+El [generador](gpio_shared.py) enlaza clientes con el mismo gestor y una tabla común. El diagnóstico reserva los pines 0, 2 y 13 al arrancar y deja disponible el 3. Para incluir otros pines se puede generar el ELF con `python3 gpio_shared.py --pins 0 2 3 13 14 --route 18:LPI2C1_SDA` tras preparar el índice. La ruta de otro protocolo reserva estáticamente el pad, la señal y el selector frente a los perfiles dinámicos. El generador no la inicializa. Incluir todas las rutas en el mismo plan. El programa de diagnóstico presupone 0, 2 y 13. Los pines 42–54 requieren autorización explícita por su uso compartido con microSD y memoria.
 
 ## Qué protege el gestor
 
@@ -59,10 +59,10 @@ cmp out/gpio_irq_compare.json ../results/gpio_irq_compare.json
 
 La última comparación requiere el SDK de referencia de PJRC. El firmware se construye con Rattle y herramientas ARM. `out/gpio_shared.hex` es el diagnóstico. `out/gpio_all.elf` existe solo para emulación exhaustiva e incluye rutas reservadas.
 
-1. [Cuatro políticas totales](gpio_owner.rt) establecen las condiciones de reserva, autorización, prioridad y selección de eventos. [theorem y typing](contracts.py) aceptan las cuatro. Una variante que autoriza una clave ajena falla en la segunda poscondición. La especialización del MIR de `gpio_hits` exige que la intersección incluya las cuatro entradas.
+1. Las [políticas GPIO](gpio_owner.rt) comprueban banco y modo, prioridad y selección de eventos. Las [políticas comunes](resource.rt) y su [modelo](resource_model.rt) cubren reservas y cierres. Todas pasan [theorem y typing](contracts.py). Una variante que autoriza una clave ajena falla en la segunda poscondición. La especialización del MIR de `gpio_hits` exige que la intersección incluya las cuatro entradas.
 2. La prueba compara los 88 registros de los ocho bancos con el mapa del [manual NXP IMXRT1060RM, revisión 3, sección 12.6.1.1](https://www.pjrc.com/teensy/IMXRT1060RM_rev3_annotations.pdf#page=958). Revisa base, desplazamiento, acceso de 32 bits, permisos, campos e ISR de limpieza por escritura de uno.
 3. Se ejecutan 110 rutas, 55 a la vez por configuración, 9 vectores, 2 048 operaciones intercaladas con semilla fija, cierres en orden mezclado, bloqueo por prioridad, agotamiento, saturación y eventos vecinos tardíos. Se comprueba la restauración de PRIMASK y de los campos compartidos.
-4. El HEX coincide con su ELF y arranca con la RAM de gestión precargada con datos distintos de cero. El diagnóstico ocupa 30 160 B de imagen y 1 060 B de estado. En las llamadas de prueba se observaron hasta 448 B de la pila reservada de 1 024 B. Queda pendiente acotar la pila con excepciones anidadas.
+4. El HEX coincide con su ELF y arranca con la RAM de gestión precargada con datos distintos de cero. El diagnóstico ocupa 31 392 B de imagen y 1 136 B de estado. En las llamadas de prueba se observaron hasta 448 B de la pila reservada de 1 024 B. Queda pendiente acotar la pila con excepciones anidadas.
 
 Las pruebas de memoria y el modelo NVIC cubren efectos seleccionados. Las entradas a la excepción son sintéticas. El enlazador, el emisor ARM, el ensamblador, el modelo de hardware y la implementación completa del gestor permanecen fuera de las demostraciones formales.
 

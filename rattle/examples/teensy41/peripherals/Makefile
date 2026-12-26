@@ -30,7 +30,7 @@ out/blink.elf: out/board.o out/blink.o out/blink_io.o $(CORE)/flash.ld
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/blink.map -o $@ $(filter %.o,$^)
 out/uart_boot.o: $(CORE)/board.s | out
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_UART=1 -o $@ $<
-out/uart.elf: out/uart_boot.o out/uart.o $(CORE)/flash.ld
+out/uart.elf: out/uart_boot.o out/uart.o out/uart_manager.o $(CORE)/flash.ld
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/uart.map -o $@ $(filter %.o,$^)
 out/%.hex: out/%.elf
 	$(CROSS)objcopy -O ihex $< $@
@@ -40,6 +40,7 @@ test: all index out/gpio_all.elf
 	python3 audio_test.py
 	python3 gpio_test.py
 	python3 gpio_shared_test.py
+	python3 resources_test.py
 clean:
 	rm -rf out
 
@@ -48,7 +49,7 @@ out/enet.o: enet.rt blink_io.rt $(GEN) | out/index
 	python3 pac.py driver out/link.rt --pin 13 --name enet
 out/enet_boot.o: enet.s $(CORE)/board.s | out
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_ENET=1 -o $@ $(CORE)/board.s
-out/enet.elf: out/enet_boot.o out/enet.o $(CORE)/flash.ld
+out/enet.elf: out/enet_boot.o out/enet.o out/enet_manager.o $(CORE)/flash.ld
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/enet.map -o $@ $(filter %.o,$^)
 
 .PHONY: prove
@@ -71,13 +72,14 @@ verify: prove test
 	cmp out/audio.json ../results/audio.json
 	cmp out/gpio.json ../results/gpio.json
 	cmp out/gpio_shared.json ../results/gpio_shared.json
+	cmp out/resources.json ../results/resources.json
 
 out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
 	cat audio_policy.rt i2s.rt > out/audio.rt
 	python3 pac.py driver out/audio.rt --name i2s --pin 13 --route 7:SAI1_TX_DATA00 --route 8:SAI1_RX_DATA00 --route 20:SAI1_RX_SYNC --route 21:SAI1_RX_BCLK --route 23:SAI1_MCLK
-out/i2s%.elf: i2s.s out/i2s.o $(CORE)/board.s $(CORE)/flash.ld
+out/i2s%.elf: i2s.s out/i2s.o out/i2s_manager.o $(CORE)/board.s $(CORE)/flash.ld
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_I2S=1 --defsym RATE=$* -o out/i2s$*_boot.o $(CORE)/board.s
-	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/i2s$*.map -o $@ out/i2s$*_boot.o out/i2s.o
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/i2s$*.map -o $@ out/i2s$*_boot.o out/i2s.o out/i2s_manager.o
 .PRECIOUS: out/i2s%.elf
 
 GPIO_GEN := gpio_irq.rt gpio_pin.rt.in gpio_policy.rt $(GEN)
@@ -105,7 +107,11 @@ gpio-compare: out/gpio_fast.o
 	done
 	python3 gpio_compare.py $(SDK)/avr/cores/teensy4/core_pins.h
 
-SHARED_GEN := gpio_shared.py gpio_api.rt gpio_owner.rt gpio_demo.rt gpio_manager.s $(GPIO_GEN) $(CORE)/flash.ld $(CORE)/board.s
+RESOURCES := resources.py resources.s resource.rt $(GEN)
+out/uart_manager.o out/i2s_manager.o out/enet_manager.o: out/%_manager.o: $(RESOURCES) | out/index
+	python3 resources.py $*
+
+SHARED_GEN := $(RESOURCES) gpio_shared.py gpio_api.rt gpio_owner.rt gpio_demo.rt gpio_manager.s $(GPIO_GEN) $(CORE)/flash.ld $(CORE)/board.s
 out/gpio_shared.elf: $(SHARED_GEN) | out/index
 	python3 gpio_shared.py
 out/gpio_all.elf: $(SHARED_GEN) | out/index

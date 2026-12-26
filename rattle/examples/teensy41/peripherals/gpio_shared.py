@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from catalog import OUT, catalog, gates
 from native import CROSS, build, mir, parse, require, unpack
+from resources import board as profiles, policies, tables as resource_tables
 from pac import accessors, assign, driver, gpio_driver
 
 OPS = ('open', 'close', 'read', 'write', 'arm', 'disarm')
@@ -41,7 +42,7 @@ def generate(name, pins, other, shared):
     owner = OUT/(name+'_owner')
     build(owner, Path('gpio_owner.rt').read_text(), set(), bus)
     client(name+'_app', Path('gpio_demo.rt').read_text())
-    objects = [owner.with_suffix('.o'), OUT/(name+'_app.o')]
+    objects = [policies(name, bus), owner.with_suffix('.o'), OUT/(name+'_app.o')]
     tables = ['.section .rodata.routes,"a"', '.balign 4', 'pin_table:']
     available = {r[0]: r for r in plan}
     reverse = [[255]*32 for _ in range(4)]
@@ -72,14 +73,16 @@ def generate(name, pins, other, shared):
     tables.append('bank_bases:')
     for n in (1, 2, 3, 4, 6, 7, 8, 9):
         tables.append('.word '+str(blocks[f'GPIO{n}']['base']))
-    tables.append('gate_table:')
-    for reg, mask in [('ccm_ccgr4', 60)]+[clocks[f'gpio{n}'] for n in range(1, 5)]:
-        tables.append(f".word {regs[reg]['address']}, {mask}")
+    bundles = profiles()
+    if name == 'gpio_all':
+        from resources import probes
+        bundles += probes()
+    registry = resource_tables(regs, blocks, routes, bundles, plan, shared, other)
     src = OUT/(name+'_boot.s')
     template = Path('gpio_manager.s').read_text()
     handler = template.replace('@hits@', hit_code(owner.with_suffix('.rtm')))
     handler = handler.replace('@pin_numbers@', '\n'.join(numbers))
-    src.write_text(handler+'\n'+'\n'.join(tables)+'\n')
+    src.write_text(handler+'\n'+'\n'.join(tables)+'\n'+registry+Path('resources.s').read_text())
     boot = src.with_suffix('.o')
     flags = [CROSS+'as', '-mcpu=cortex-m7', '-mthumb']
     subprocess.run([*flags, '-o', boot, src], check=True)
