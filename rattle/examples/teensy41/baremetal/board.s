@@ -27,6 +27,16 @@ boot_data:
 .section .vectors,"a"
 vectors:
 .word stack_top, reset
+.ifdef GPIO_SHARED
+.rept 94
+.word fault
+.endr
+.word irq80, irq81, irq82, irq83, irq84, irq85, irq86, irq87
+.rept 69
+.word fault
+.endr
+.word irq157, fault, fault
+.else
 .ifdef GPIO_IRQ
 .rept (14 + GPIO_IRQ)
 .word fault
@@ -39,6 +49,7 @@ vectors:
 .rept 174
 .word fault
 .endr
+.endif
 .endif
 
 .equ VTOR,     0xe000ed08
@@ -67,6 +78,9 @@ reset:
     dsb
     isb
 
+.ifdef GPIO_SHARED
+    b shared_reset
+.else
 .ifdef GPIO_IRQ
     .include "gpio_irq.s"
 .else
@@ -148,6 +162,7 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
 .endif
 .endif
 .endif

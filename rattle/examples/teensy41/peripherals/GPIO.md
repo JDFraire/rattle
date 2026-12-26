@@ -2,7 +2,7 @@
 
 [Seguimiento](../PENDIENTES.md) · [Auditoría](../PERIFERICOS.md) · [Criterios](../CRITERIOS.md) · [Resultados](../results/gpio.json)
 
-**IO01 e IO02A · Prototipo · 26 de diciembre de 2026.** Cada fila representa dos rutas alternativas para los mismos pines. La selección es estática en la generación del driver. Las 110 combinaciones se ejercitan por separado en Unicorn. El diagnóstico completo solo usa los pines 2 y 13. Cada cierre físico requiere su propia ficha de instancia, modo y revisión de placa.
+**IO01 e IO02A · Prototipo · 26 de diciembre de 2026.** Cada fila representa dos rutas alternativas para los mismos pines. La API directa selecciona la ruta al generar el driver. El [gestor compartido](GPIO_COMPARTIDO.md) permite elegir el banco al reservar y exige una clave por pin. Las 110 combinaciones se ejercitan por separado en Unicorn. El diagnóstico simple usa los pines 2 y 13. El compartido añade el pin 0. Cada cierre físico requiere su propia ficha de instancia, modo y revisión de placa.
 
 | Banco normal | Banco rápido | Pines | Diagnóstico |
 |---|---|---:|---|
@@ -53,21 +53,21 @@ Sustituir N por el pin. Las operaciones son `unsafe`, no bloqueantes y sin sonde
 | `pinN_disarm()` | Enmascara la fuente y limpia su bandera. Mantiene el modo del pin |
 | `pinN_close()` | Enmascara, cambia a entrada sin pull ni excitación y limpia la bandera. Deja el mux en GPIO y las compuertas compartidas habilitadas. Una segunda llamada devuelve 0 |
 
-Reservar en una misma invocación todos los pines, incluidos los de otros protocolos. El [generador](pac.py) rechaza solicitudes duplicadas, incluso entre bancos. El propietario serializa cambios de configuración y operaciones de lectura-modificación-escritura compartidas. Antes de cambiar de banco debe cerrar el anterior y deshabilitar su IRQ. El control de ruta detecta pérdidas de reloj, mux, selección de banco y pad desactivado. Un tercero que reprograme registros directamente puede saltarse las reservas. No hay arbitraje global entre unidades ni recuperación de una configuración previa ajena.
+Reservar en una misma invocación todos los pines, incluidos los de otros protocolos. El [generador](pac.py) rechaza solicitudes duplicadas, incluso entre bancos. El propietario serializa cambios de configuración y operaciones de lectura-modificación-escritura compartidas. Antes de cambiar de banco debe cerrar el anterior y deshabilitar su IRQ. El control de ruta detecta pérdidas de reloj, mux, selección de banco y pad desactivado. Un tercero que reprograme registros directamente puede saltarse las reservas. Para compartir recursos entre clientes usar el [gestor y su API](GPIO_COMPARTIDO.md). Las llamadas directas presuponen uso exclusivo externo al gestor.
 
 ## Ficha de aceptación
 
 | N.º | Estado | Evidencia y límites |
 |---|---|---|
-| 01 | Parcial | El [catálogo NXP](catalog.py) valida direcciones y permisos. [Pruebas](gpio_test.py) de acceso de 32 bits, PSR de lectura, alias de escritura, ISR W1C y rechazo de dirección no autorizada. Falta revisión completa contra el manual de la revisión de silicio |
+| 01 | Parcial | El [catálogo NXP](catalog.py) valida direcciones y permisos. [Pruebas](gpio_test.py) de acceso de 32 bits, PSR de lectura, alias de escritura, ISR W1C y rechazo de dirección no autorizada. [Mapa de 88 registros contrastado](GPIO_COMPARTIDO.md) con IMXRT1060RM rev. 3. Falta cotejar la revisión física y sus erratas |
 | 02 | Parcial | CCGR4 para IOMUXC y GPR, CCGR1/0/2/3 para GPIO1/2/3/4. Las rutas rápidas dependen del dominio del núcleo. Se comprueba lectura de compuertas y fallo al activarlas. Sin cambio de PLL ni medida de frecuencia |
 | 03 | Parcial | ALT5 y GPR26–29, siete modos por ruta, reserva única y bits vecinos. Pendientes niveles, resistencias, transitorios y cargas |
-| 04 | Parcial | Apertura, reconfiguración, cierre, reapertura, dos fallos de reloj inyectados y liberación del LED en fallo parcial. Falta gestión compartida de relojes y prueba en frío |
+| 04 | Parcial | Apertura, reconfiguración, cierre, reapertura, dos fallos de reloj inyectados y liberación del LED en fallo parcial. [Compuertas compartidas](GPIO_COMPARTIDO.md) con recuento de usuarios y restauración. Falta prueba en frío |
 | 05 | Emulado | Lectura, escritura, inversión, precarga antes de habilitar salida, rechazo de dirección incompatible y parámetros inválidos. Operaciones inmediatas sin cola ni cancelación |
-| 06 | Parcial | Cinco disparadores por entrada, ICR1/2, EDGE_SEL, IMR e ISR. [Diagnóstico](gpio_irq.s) con IRQ 86 o 157, prioridad 0x80, vector, servicio y apagado. Faltan arbitraje multiusuario, preempción y latencia real |
+| 06 | Parcial | Cinco disparadores por entrada, ICR1/2, EDGE_SEL, IMR e ISR. [Diagnóstico](gpio_irq.s) con IRQ 86 o 157, prioridad 0x80, vector, servicio y apagado. [Arbitraje de nueve vectores](GPIO_COMPARTIDO.md) emulado. Faltan preempción y latencia real |
 | 07 | N/A en este perfil | Operaciones escalares por CPU, sin buffers ni motor DMA. El muestreo temporizado o la generación por DMA requieren otro perfil |
 | 08 | Emulado | Argumentos inválidos sin MMIO, denegación al perder ruta, compuerta o dirección. Sin esperas en el driver. Una línea flotante o desconectada puede parecer válida. Sin manejo de BusFault |
-| 09 | Parcial | Cinco funciones totales para pad, precarga, disparador, evento y lectura. [Pruebas](contracts.py) con theorem y typing y mutación de pull-up a pull-down rechazada por la segunda poscondición. Quedan fuera MMIO, propiedad, arranque, emisor y binario |
+| 09 | Parcial | Cinco funciones totales para pad, precarga, disparador, evento y lectura. [Pruebas](contracts.py) con theorem y typing y mutación de pull-up a pull-down rechazada por la segunda poscondición. Otras cuatro [políticas de propiedad e IRQ](gpio_owner.rt) verificadas. Quedan fuera MMIO, gestor completo, arranque, emisor y binario |
 | 10 | Emulado | [Objetos y HEX](../results/gpio.json) comparados con ELF. Se inyectan PSR, ISR y fallos de reloj. Se modelan alias DR e ISR W1C. La prueba llama al vector con retorno sintético. No reproduce detección eléctrica, apilado de excepción ni entrega automática del NVIC |
 | 11 | Pendiente | Banco físico descrito abajo. Ninguna placa probada |
 | 12 | Parcial | [Control de instrucciones y pila](../results/gpio_compare.json). Faltan tiempo, dispersión y consumo medidos a igualdad de carga y reloj |
@@ -105,4 +105,4 @@ La comparación excluye la llamada exterior, la inicialización y la entrega de 
 3. Con entrada estable, comprobar tres arranques en frío por imagen. Aplicar 1 000 ciclos de onda cuadrada de 100 Hz al 50 %. Exigir 2 000 transiciones correspondientes en el pin 13 sin extras. Registrar mínimos, mediana, p99 y máximo de latencia por flanco. Repetir durante 10 minutos y subir la frecuencia hasta observar pérdidas.
 4. Repetir el control a igual reloj efectivo, caché, carga y prioridad antes de comparar tiempos. Medir por separado pull-up, pull-down, alta impedancia y drenador abierto con carga externa adecuada. Archivar capturas y registrar pines, parámetros, hashes y fallos en la ficha correspondiente.
 
-**Decisión pendiente de validación física.** El siguiente paso de software es arbitrar vectores compartidos y medir la ruta completa de interrupción. El control del reloj, la configuración eléctrica y el resultado de la prueba conjunta siguen abiertos.
+**Decisión pendiente de validación física.** Véase la [medición de la IRQ compartida](GPIO_COMPARTIDO.md). El control del reloj, la configuración eléctrica y el resultado de la prueba conjunta siguen abiertos.

@@ -254,19 +254,34 @@ def constant_store(parsed, functions, permissions):
     return stores[0] if stores else None
 
 
-def build(path, source, permissions, base, fold_gpio=True):
+GPIO_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
+                gpio_listen=4, gpio_unlisten=2, gpio_events=2)
+
+
+def build(path, source, permissions, base, fold_gpio=True, client=False):
     rt = path.with_suffix('.rt')
-    rt.write_text(Path('bus.rt').read_text()+'\n'+source)
+    prefix = 'gpio_api.rt' if client else 'bus.rt'
+    imports = list(GPIO_API) if client else BUS
+    rt.write_text(Path(prefix).read_text()+'\n'+source)
     items, tail = mir(rt, path.with_suffix('.rtm'))
-    require(items[:6] == base[0] and tail == base[1] and [n for _, n, _ in base[0]] == BUS,
-            'foreign declarations changed')
-    funcs = {k: (name, parse(data) if name not in BUS else
-                 (['word'], 'word', [], []) if name.startswith('load') else
-                 (['word','word'], 'unit', [], [])) for k, name, data in items}
+    require(items[:len(imports)] == base[0] and tail == base[1] and
+            [n for _, n, _ in base[0]] == imports, 'foreign declarations changed')
+    funcs = {}
+    for k, name, data in items:
+        if name not in imports:
+            require(name not in BUS, 'reserved MMIO name')
+            signature = parse(data)
+        elif client:
+            signature = (['word']*GPIO_API[name], 'word', [], [])
+        elif name.startswith('load'):
+            signature = (['word'], 'word', [], [])
+        else:
+            signature = (['word', 'word'], 'unit', [], [])
+        funcs[k] = name, signature
     require(len(funcs) == len(items), 'duplicate function ID')
     code = ['.syntax unified', '.thumb']
     for name, fn in funcs.values():
-        if name not in BUS:
+        if name not in imports:
             body = function(name, fn, funcs, permissions, path.name == 'enet')
             if fold_gpio and re.fullmatch(r'pin[0-9]+_toggle_raw', name):
                 store = constant_store(fn, funcs, permissions)

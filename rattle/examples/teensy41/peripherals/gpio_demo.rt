@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+// Both inputs share IRQ 157. Each owner consumes its own count in thread mode.
+pub unsafe fn gpio_tick(a: u32, b: u32, led: u32) -> u32 {
+    unsafe {
+        let left = gpio_events(2, a);
+        let right = gpio_events(0, b);
+        if left == 0xffffffff { 0 }
+        else if right == 0xffffffff { 0 }
+        else if ((left ^ right) & 1) == 1 { gpio_put(13, led, 2) }
+        else { 1 }
+    }
+}

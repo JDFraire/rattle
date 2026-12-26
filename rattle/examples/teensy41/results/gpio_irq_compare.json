@@ -1,0 +1,56 @@
+{
+  "manager": {
+    "instructions": {
+      "idle": 16,
+      "spurious": 28,
+      "one": 45,
+      "same_bank": 57,
+      "four_banks": 144,
+      "with_level": 159,
+      "all_55": 744
+    },
+    "stack_bytes": 16,
+    "text_bytes": 140
+  },
+  "controls": {
+    "O2": {
+      "instructions": {
+        "idle": 32,
+        "spurious": 38,
+        "one": 60,
+        "same_bank": 73,
+        "four_banks": 157,
+        "with_level": 173,
+        "all_55": 807
+      },
+      "stack_bytes": 28,
+      "text_bytes": 160
+    },
+    "O3": {
+      "instructions": {
+        "idle": 32,
+        "spurious": 38,
+        "one": 60,
+        "same_bank": 73,
+        "four_banks": 157,
+        "with_level": 173,
+        "all_55": 807
+      },
+      "stack_bytes": 28,
+      "text_bytes": 160
+    },
+    "Os": {
+      "instructions": {
+        "idle": 31,
+        "spurious": 39,
+        "one": 60,
+        "same_bank": 73,
+        "four_banks": 160,
+        "with_level": 176,
+        "all_55": 810
+      },
+      "stack_bytes": 20,
+      "text_bytes": 144
+    }
+  }
+}

@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+// Total decisions for the privileged, single-core GPIO manager.
+// Grant only a fresh, nonzero ticket. Issuance stops on counter exhaustion.
+#[total]
+pub fn gpio_grant(held: u32, ticket: u32, mode: u32) -> u32
+    ensures { held ≢ 0 → result ≡ 0 }
+    ensures { 6 < mode → result ≡ 0 }
+    ensures { held ≡ 0 → mode ≤ 6 → result ≡ ticket }
+    ensures { ticket ≡ 0 → result ≡ 0 }
+{
+    if held != 0 { 0 } else if mode > 6 { 0 } else { ticket }
+}
+
+#[total]
+pub fn gpio_permit(held: u32, presented: u32) -> u32
+    ensures { held ≡ 0 → result ≡ 0 }
+    ensures { held ≢ presented → result ≡ 0 }
+    ensures { held ≢ 0 → held ≡ presented → result ≡ 1 }
+{
+    if held == 0 { 0 }
+    else if held == presented { 1 }
+    else { 0 }
+}
+
+// Priority is an encoded NVIC byte, with four implemented high bits.
+// The first subscriber may choose. Subsequent subscribers must agree.
+#[total]
+pub fn gpio_share(users: u32, active: u32, request: u32) -> u32
+    ensures { bit_and request 240 ≢ request → result ≡ 0 }
+    ensures { users ≢ 0 → active ≢ request → result ≡ 0 }
+    ensures { bit_and request 240 ≡ request → users ≡ 0 → result ≡ 1 }
+    ensures { bit_and request 240 ≡ request → active ≡ request → result ≡ 1 }
+{
+    if (request & 240) != request { 0 }
+    else if users == 0 { 1 }
+    else if active == request { 1 }
+    else { 0 }
+}
+
+// Only the intersection may be acknowledged by writing ones to ISR.
+#[total]
+pub fn gpio_hits(status: u32, enabled: u32, registered: u32, scope: u32) -> u32
+    ensures { result ≡ bit_and (bit_and status enabled) (bit_and registered scope) }
+{
+    (status & enabled) & (registered & scope)
+}

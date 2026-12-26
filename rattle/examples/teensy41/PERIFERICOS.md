@@ -21,9 +21,9 @@ Las tablas asignan cada bloque del CSV a una sola fila. Mantener los ID al actua
 
 | ID | Bloques NXP | Estado | Evidencia o alcance | Próxima prueba |
 |---|---|---|---|---|
-| IO01 | GPIO1, GPIO2, GPIO3, GPIO4 | Prototipo | [55 rutas normales](peripherals/GPIO.md). HEX con IRQ 86 en GPIO4 y LED en GPIO2 | Medir flancos y liberación en placa. Extender diagnóstico a GPIO1 y GPIO3 |
+| IO01 | GPIO1, GPIO2, GPIO3, GPIO4 | Prototipo | [55 rutas normales](peripherals/GPIO.md). HEX con IRQ 86 en GPIO4 y LED en GPIO2 | [IRQ 80–87 emuladas](peripherals/GPIO_COMPARTIDO.md). Medir flancos y liberación en placa |
 | IO02 | GPIO5, GPIO10 | Registros | Sin ruta asignada en el mapa digital de 55 pines | Verificar señales dedicadas y dominio de alimentación |
-| IO02A | GPIO6, GPIO7, GPIO8, GPIO9 | Prototipo | [55 rutas rápidas](peripherals/GPIO.md). HEX con IRQ 157 en GPIO9 y LED en GPIO7 | Probar entrega compartida y transición de banco en placa |
+| IO02A | GPIO6, GPIO7, GPIO8, GPIO9 | Prototipo | [55 rutas rápidas](peripherals/GPIO.md). HEX con IRQ 157 en GPIO9 y LED en GPIO7 | Repetir [entrega compartida y cambio de banco](peripherals/GPIO_COMPARTIDO.md) en placa |
 | IO03 | IOMUXC, IOMUXC_GPR | Parcial | 459 alternativas digitales e identificación de conflictos | Verificar selectores, niveles y pines compartidos con microSD y memoria |
 | IO04 | IOMUXC_SNVS, IOMUXC_SNVS_GPR | Registros | Dominio de alimentación independiente | Confirmar funciones disponibles y retención durante reposo |
 | IO05 | ADC1, ADC2 | Parcial | [Sondeo del resultado 0](peripherals/channels.py) | T05. Mapear las 18 entradas analógicas, calibrar y medir error, ruido y tasa |
@@ -64,7 +64,7 @@ El diagnóstico ENET utiliza el PHY de la versión con Ethernet y requiere el co
 |---|---|---|---|---|
 | SYS01 | DMA0, DMAMUX | Parcial | Dos canales en el [diagnóstico I²S](peripherals/audio_test.py) | T06. Gestionar arbitraje, cancelación, buffers circulares, coherencia y errores |
 | SYS02 | CCM, CCM_ANALOG, XTALOSC24M | Parcial | Compuertas, GPT1 y perfiles de PLL para audio y red | Medir frecuencias, rechazo de perfiles incompatibles y pérdida de bloqueo |
-| SYS03 | NVIC, SystemControl, CM7_MCM | Parcial | [Arranque y vectores](baremetal/board.s). El [diagnóstico GPIO](peripherals/GPIO.md) activa un vector exclusivo | T06. Añadir SysTick, PendSV, prioridades, excepciones, HardFault y diagnóstico |
+| SYS03 | NVIC, SystemControl, CM7_MCM | Parcial | [Arranque y vectores](baremetal/board.s). El [gestor de GPIO](peripherals/GPIO_COMPARTIDO.md) arbitra nueve vectores y conserva prioridades | T06. Añadir SysTick, PendSV, prioridades, excepciones, HardFault y diagnóstico |
 | SYS04 | MPU, FLEXRAM | Registros | Protección y partición de memoria | Probar límites ITCM/DTCM/OCRAM, protección de pila y cachés de datos e instrucciones |
 | SYS05 | FLEXSPI | Parcial | Cabecera de flash y ejecución desde memoria externa | Probar arranque físico y operaciones seguras sin modificar la imagen en ejecución |
 | SYS06 | FLEXSPI2 | Registros | Memoria QSPI opcional | Detectar PSRAM y flash instaladas. Probar límites, lectura y escritura en área de pruebas |

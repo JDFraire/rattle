@@ -1,0 +1,22 @@
+{
+  "all_routes_stack_bytes": 448,
+  "hex_sha256": "e890e57fa3054e78a5b46640c9412428232bdbe6bf8ddba7a517373273f19514",
+  "image_bytes": 30160,
+  "interleaved_steps": 2048,
+  "observed_stack_bytes": 432,
+  "physical_validation": false,
+  "registers_checked": 88,
+  "routes": 110,
+  "state_bytes": 1060,
+  "vectors": [
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    157
+  ]
+}

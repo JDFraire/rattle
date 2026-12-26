@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py gpio_lower.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -34,11 +34,12 @@ out/uart.elf: out/uart_boot.o out/uart.o $(CORE)/flash.ld
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/uart.map -o $@ $(filter %.o,$^)
 out/%.hex: out/%.elf
 	$(CROSS)objcopy -O ihex $< $@
-test: all index
+test: all index out/gpio_all.elf
 	python3 pac.py all
 	python3 test.py
 	python3 audio_test.py
 	python3 gpio_test.py
+	python3 gpio_shared_test.py
 clean:
 	rm -rf out
 
@@ -69,6 +70,7 @@ verify: prove test
 	cmp out/test.json ../results/peripherals.json
 	cmp out/audio.json ../results/audio.json
 	cmp out/gpio.json ../results/gpio.json
+	cmp out/gpio_shared.json ../results/gpio_shared.json
 
 out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
 	cat audio_policy.rt i2s.rt > out/audio.rt
@@ -102,3 +104,19 @@ gpio-compare: out/gpio_fast.o
 		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -ffunction-sections -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu++17 -fno-exceptions -fno-rtti -D__IMXRT1062__ -DARDUINO_TEENSY41 -DTEENSYDUINO=162 -DARDUINO=10819 -DF_CPU=600000000 -DUSB_SERIAL -DLAYOUT_US_ENGLISH -I$(SDK)/avr/cores/teensy4 -c gpio_control.cpp -o out/gpio_control_$$opt.o || exit 1; \
 	done
 	python3 gpio_compare.py $(SDK)/avr/cores/teensy4/core_pins.h
+
+SHARED_GEN := gpio_shared.py gpio_api.rt gpio_owner.rt gpio_demo.rt gpio_manager.s $(GPIO_GEN) $(CORE)/flash.ld $(CORE)/board.s
+out/gpio_shared.elf: $(SHARED_GEN) | out/index
+	python3 gpio_shared.py
+out/gpio_all.elf: $(SHARED_GEN) | out/index
+	python3 gpio_shared.py --exhaustive
+.PHONY: gpio-shared-test
+gpio-shared-test: out/gpio_shared.hex out/gpio_all.elf
+	python3 gpio_shared_test.py
+
+.PHONY: gpio-irq-compare
+gpio-irq-compare: out/gpio_all.elf
+	for opt in O2 O3 Os; do \
+		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c gpio_irq_control.cpp -o out/irq_$$opt.o || exit 1; \
+	done
+	python3 gpio_irq_compare.py
