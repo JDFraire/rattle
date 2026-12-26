@@ -1,0 +1,114 @@
+{
+  "pjrc_pins": {
+    "flexpwm": 27,
+    "quad": 8,
+    "combined": 35
+  },
+  "decisions": {
+    "pwm_top": {
+      "compact_bytes": 10,
+      "compact_max_delta": -1,
+      "cases": 263,
+      "wins": 263,
+      "max_delta": -1,
+      "bytes": 10,
+      "cpp_bytes": 18
+    },
+    "pwm_span": {
+      "compact_bytes": 12,
+      "compact_max_delta": 0,
+      "cases": 529,
+      "wins": 0,
+      "max_delta": 0,
+      "bytes": 12,
+      "cpp_bytes": 16
+    },
+    "xbar_a": {
+      "compact_bytes": 14,
+      "compact_max_delta": 2,
+      "cases": 263,
+      "wins": 86,
+      "max_delta": 0,
+      "bytes": 104,
+      "cpp_bytes": 16
+    },
+    "xbar_b": {
+      "compact_bytes": 20,
+      "compact_max_delta": 2,
+      "cases": 263,
+      "wins": 54,
+      "max_delta": 0,
+      "bytes": 74,
+      "cpp_bytes": 26
+    },
+    "wave_idle": {
+      "compact_bytes": 6,
+      "compact_max_delta": 0,
+      "cases": 23,
+      "wins": 0,
+      "max_delta": 0,
+      "bytes": 6,
+      "cpp_bytes": 8
+    },
+    "wave_hits": {
+      "compact_bytes": 6,
+      "compact_max_delta": 0,
+      "cases": 207,
+      "wins": 0,
+      "max_delta": 0,
+      "bytes": 6,
+      "cpp_bytes": 6
+    },
+    "wave_insert": {
+      "compact_bytes": 6,
+      "compact_max_delta": 0,
+      "cases": 460,
+      "wins": 0,
+      "max_delta": 0,
+      "bytes": 6,
+      "cpp_bytes": 6
+    }
+  },
+  "lifecycle": {
+    "internal": {
+      "rattle": 1790,
+      "compact": 1790,
+      "cpp_best": 1794
+    },
+    "pair": {
+      "rattle": 2140,
+      "compact": 2140,
+      "cpp_best": 2144
+    },
+    "invalid": {
+      "rattle": 605,
+      "compact": 605,
+      "cpp_best": 607
+    },
+    "trigger": {
+      "rattle": 2553,
+      "compact": 2554,
+      "cpp_best": 2558
+    },
+    "dma_cancel": {
+      "rattle": 3409,
+      "compact": 3410,
+      "cpp_best": 3414
+    },
+    "edge": {
+      "rattle": 987,
+      "compact": 988,
+      "cpp_best": 988
+    },
+    "aoi": {
+      "rattle": 722,
+      "compact": 726,
+      "cpp_best": 726
+    },
+    "reserved": {
+      "rattle": 485,
+      "compact": 487,
+      "cpp_best": 485
+    }
+  }
+}

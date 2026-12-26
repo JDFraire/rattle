@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+// Internal PWM1.0 -> XBARA1 edge detector 0. No pad or ADC needed.
+pub unsafe fn wave_probe(pulse: u32, route: u32) -> u32 {
+    unsafe {
+        if pwm_start(161, pulse, 24000, 12000) != 1 { 0 }
+        else { xbar_connect(0, route, 40, 1) }
+    }
+}
+
+pub unsafe fn wave_close(pulse: u32, route: u32) -> u32 {
+    unsafe {
+        if xbar_stop(0, route) != 1 { 0 }
+        else if resource_release(0, route) != 1 { 0 }
+        else if pwm_stop(161, pulse) != 1 { 0 }
+        else { resource_release(161, pulse) }
+    }
+}

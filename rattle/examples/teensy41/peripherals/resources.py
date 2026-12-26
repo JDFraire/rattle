@@ -22,6 +22,7 @@ class Profile:
     uses: tuple = ()
     requests: tuple = ()
     timers: tuple = ()
+    outputs: tuple = ()
 
 
 def board(diagnostic=None):
@@ -95,13 +96,27 @@ def inventory(regs, blocks, routes, profiles, shared=False):
             key = f'timer:{block}:{channel}'
             require(key not in exclusive, 'duplicate timer')
             exclusive.add(key)
+        for block, index in p.outputs:
+            limits = {'PWM1': 4, 'PWM2': 4, 'PWM3': 4, 'PWM4': 4,
+                      'XBARA1': 131, 'XBARB2': 16, 'XBARB3': 16}
+            require(block in p.uses and block in limits and type(index) is int
+                    and index in range(limits[block])
+                    and not (block == 'XBARA1' and index in (24, 25)), 'invalid output')
+            key = f'output:{block}:{index}'
+            require(key not in exclusive, 'duplicate output')
+            exclusive.add(key)
         if p.dma:
             users.update(('DMA0', 'DMAMUX'))
             clocks.add('dma')
         if p.requests:
-            from dma import FIFO
+            from dma import FIFO, XBAR_SOURCES
             require(len(p.requests) == len(p.dma), 'missing DMA binding')
-            for request in p.requests:
+            for channel, request in zip(p.dma, p.requests):
+                if request == 'xbar':
+                    require(channel < 4 and ('XBARA1', channel) in p.outputs
+                            and 'xbar1' in clocks, 'XBAR request binding')
+                    exclusive.add('source:'+str(XBAR_SOURCES[channel]))
+                    continue
                 if request in ('copy', 'link', 'target', 'pit'):
                     continue
                 require(request in FIFO and FIFO[request][1] in p.blocks, 'wrong DMA peripheral')

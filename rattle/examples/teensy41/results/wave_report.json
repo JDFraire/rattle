@@ -1,0 +1,42 @@
+{
+  "registers": 800,
+  "vectors": 22,
+  "counters": 16,
+  "pwm_pins": 19,
+  "additional_shared_pins": 8,
+  "unique_with_quad": 35,
+  "outputs": 161,
+  "irq_patterns": 24,
+  "fanout_paths": 64,
+  "pwm_profile_pairs": 2704,
+  "paced_sources": [
+    30,
+    31,
+    94,
+    95
+  ],
+  "paced_bytes_per_source": 512,
+  "observed_stack_bytes": 272,
+  "physical_validation": false,
+  "default": {
+    "profiles": 206,
+    "pairs": 6,
+    "image_bytes": 21088,
+    "state_bytes": 2844,
+    "hex_sha256": "4f24231c42cce3caa543a3d42412338e4e00a61a82d40ca459c3753863289755"
+  },
+  "shared": {
+    "profiles": 217,
+    "pairs": 9,
+    "image_bytes": 21920,
+    "state_bytes": 2944,
+    "hex_sha256": "fd96ffeb60910b81039de4e4716dbc22f8b9dc6b6f391d911f387e49a1ad486c"
+  },
+  "compact": {
+    "profiles": 206,
+    "pairs": 6,
+    "image_bytes": 20944,
+    "state_bytes": 2844,
+    "hex_sha256": "b435ff0a2c1ef15a4dad299662f5aecc0ff2ce4e462461b3b674e580e1894f73"
+  }
+}

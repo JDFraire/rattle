@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+// Abstract one counter under PRIMASK. A checked call pins its lease before
+// touching hardware. A partial start must follow the same stop path.
+#[total]
+pub fn wave_model_start(state: &mut u32, owner: u32, key: u32, ticks: u32,
+                        high: u32, dead: u32, ready: bool) -> u32
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { result ≢ 0 → owner ≡ key }
+    ensures { result ≢ 0 → owner ≢ 0 }
+    ensures { result ≢ 0 → state.old ≡ 0 }
+    ensures { result ≢ 0 → state.new ≡ 1 }
+    ensures { result ≢ 0 → ready ≡ true }
+    ensures { result ≢ 0 → ticks ≤ 65536 }
+    ensures { result ≢ 0 → dead ≤ 2047 }
+    ensures { result ≢ 0 → dead < high }
+    ensures { result ≢ 0 → high + dead < ticks }
+{
+    if !ready { 0 }
+    else if *state != 0 { 0 }
+    else if resource_permit(owner, key) == 0 { 0 }
+    else if pwm_top(ticks) == 0 { 0 }
+    else if high > pwm_top(ticks) { 0 }
+    else if pwm_span(high, dead) == 0 { 0 }
+    else if pwm_span(ticks - high, dead) == 0 { 0 }
+    else { *state = 1; 1 }
+}
+
+#[total]
+pub fn wave_model_link(state: &mut u32, owner: u32, key: u32, src: u32, a: bool,
+                       ready: bool) -> u32
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { result ≢ 0 → state.old ≡ 0 }
+    ensures { result ≢ 0 → state.new ≡ src }
+    ensures { result ≢ 0 → src ≢ 0 }
+    ensures { result ≢ 0 → ready ≡ true }
+    ensures { result ≢ 0 → owner ≡ key }
+    ensures { result ≢ 0 → owner ≢ 0 }
+    ensures { result ≢ 0 → a ≡ true → src ≤ 87 }
+    ensures { result ≢ 0 → a ≡ false → src ≤ 57 }
+{
+    if !ready { 0 }
+    else if *state != 0 { 0 }
+    else if resource_permit(owner, key) == 0 { 0 }
+    else if a {
+        if xbar_a(src) == 0 { 0 } else { *state = src; 1 }
+    } else if xbar_b(src) == 0 { 0 }
+    else { *state = src; 1 }
+}
+
+#[total]
+pub fn wave_model_stop(state: &mut u32, owner: u32, key: u32, links: u32, quiet: bool) -> u32
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { links ≢ 0 → state.new ≡ state.old }
+    ensures { result ≢ 0 → owner ≡ key }
+    ensures { result ≢ 0 → quiet ≡ true }
+    ensures { result ≢ 0 → state.new ≡ 0 }
+    ensures { result ≢ 0 → links ≡ 0 }
+    ensures { state.old ≢ 0 → owner ≢ 0 → key ≡ owner → links ≡ 0 → quiet ≡ true → result ≡ 1 }
+{
+    if *state == 0 { 0 }
+    else if !quiet { 0 }
+    else if links != 0 { 0 }
+    else if resource_permit(owner, key) == 0 { 0 }
+    else { *state = 0; 1 }
+}
+
+#[total]
+pub fn wave_model_release(state: u32, owner: u32, key: u32) -> u32
+    ensures { state ≢ 0 → result ≡ owner }
+    ensures { owner ≢ key → result ≡ owner }
+    ensures { state ≡ 0 → owner ≡ key → result ≡ 0 }
+{
+    resource_revoke(owner, key, wave_idle(state))
+}
+
+// A fault dominates a reload and latches the output off until stop.
+#[total]
+pub fn wave_model_irq(state: &mut u32, status: u32, enabled: u32, fault: u32) -> u32
+    ensures { state.old ≢ 1 → state.new ≡ state.old }
+    ensures { state.old ≡ 1 → fault ≢ 0 → state.new ≡ 2 }
+    ensures { state.old ≡ 1 → fault ≢ 0 → result ≡ 32768 }
+    ensures { state.old ≡ 1 → fault ≡ 0 → result ≡ bit_and (bit_and status enabled) 12288 }
+    ensures { state.old ≢ 1 → result ≡ 0 }
+{
+    if *state != 1 { 0 }
+    else if fault != 0 { *state = 2; 32768 }
+    else { wave_hits(status, enabled, 12288) }
+}
+
+// Abstract XBARA1 CTRLn receiver for a validated nonzero edge mode.
+// Requests may start only after the TCD and DMAMUX have been committed.
+#[total]
+pub fn wave_model_receiver(linked: bool, dma: bool, armed: bool) -> u32
+    ensures { linked ≡ false → result ≡ 0 }
+    ensures { dma ≡ true → armed ≡ false → result ≡ 0 }
+    ensures { linked ≡ true → dma ≡ false → result ≡ 2 }
+    ensures { linked ≡ true → dma ≡ true → armed ≡ true → result ≡ 1 }
+    ensures { result ≤ 2 }
+{
+    if !linked { 0 }
+    else if !dma { 2 }
+    else if armed { 1 }
+    else { 0 }
+}
+
+// The wave and DMA release checks are cumulative, including failed starts.
+#[total]
+pub fn wave_model_return(active: u32, busy: u32, owner: u32, key: u32) -> u32
+    ensures { active ≢ 0 → result ≡ owner }
+    ensures { busy ≢ 0 → result ≡ owner }
+    ensures { key ≢ owner → result ≡ owner }
+    ensures { active ≡ 0 → busy ≡ 0 → key ≡ owner → result ≡ 0 }
+{
+    if wave_idle(active) == 0 { owner }
+    else { resource_revoke(owner, key, dma_releasable(busy, 0)) }
+}

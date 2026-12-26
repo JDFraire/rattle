@@ -58,7 +58,7 @@ out/enet.elf: out/enet_boot.o out/enet.o out/enet_manager.o $(CORE)/flash.ld
 .PHONY: prove
 export LOGIC_SRC ?= $(abspath ../.sdk/upstream)
 export CHECKED ?= $(abspath ../.sdk/proofs)
-prove:
+prove: wave-prove
 	python3 timer_proof.py
 	python3 contracts.py
 
@@ -170,7 +170,7 @@ dma-equivalence: out/dma_cached.elf out/dma.elf out/i2s44100.elf out/i2s48000.el
 	python3 dma_equivalence.py
 
 .PHONY: timer-prove
-timer-prove:
+timer-prove: wave-prove
 	python3 timer_proof.py
 
 TIMER_GEN := timer_lower.py timers.py timers.s timer_policy.rt timer_client.rt gpio_owner.rt gpio_api.rt dma_lower.py $(RESOURCES) $(CORE)/board.s $(CORE)/flash.ld
@@ -191,3 +191,46 @@ timer-compare: out/timers.hex
 		$(CROSS)objcopy -O ihex out/timer_$$opt.elf out/timer_$$opt.hex || exit 1; \
 	done
 	python3 timer_compare.py
+
+.PHONY: wave-prove
+wave-prove:
+	python3 wave_proof.py
+
+# Freestanding ARM C used only at the MMIO boundary. No runtime libraries.
+WAVE_CC ?= $(if $(wildcard $(SDK)/tools/arm/bin/arm-none-eabi-gcc),$(SDK)/tools/arm/bin/arm-none-eabi-gcc,$(CROSS)gcc)
+WAVE_COMMON = out/wave_dma_policy.o out/wave_board.o out/wave_resource.o out/wave_client.o
+WAVE_GEN = dma.py dma.s dma_stream.s dma_policy.rt wave_gen.py wave_policy.rt wave_client.rt wave_lower.py timer_lower.py dma_lower.py gpio_api.rt $(RESOURCES) $(CORE)/board.s
+out/wave.stamp: $(WAVE_GEN) | out/index
+	python3 wave_gen.py
+	touch $@
+out/wave.elf out/wave_all.elf: out/%.elf: out/wave.stamp wave.c $(CORE)/flash.ld
+	$(WAVE_CC) -std=c11 -Wall -Wextra -Werror -Os -ffreestanding -fno-builtin -mcpu=cortex-m7 -mthumb -DWAVE_TABLE='"out/$*.h"' -c wave.c -o out/$*_io.o
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/$*.map -o $@ $(WAVE_COMMON) out/$*_manager.o out/$*_io.o out/wave_policy.o
+.PHONY: wave-test
+wave-test: out/wave.hex out/wave_all.hex out/wave_small.hex
+	python3 wave_test.py
+
+.PHONY: wave-compare wave-equivalence wave-verify
+wave-equivalence: out/wave.elf out/wave_all.elf out/wave_small.elf
+	python3 wave_equivalence.py
+wave-compare: out/wave.hex out/wave_all.hex out/wave_small.hex
+	for opt in O2 O3 Os; do \
+		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c wave_control.cpp -o out/wave_$$opt.o || exit 1; \
+		$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -o out/wave_$$opt.elf $(WAVE_COMMON) out/wave_manager.o out/wave_io.o out/wave_$$opt.o || exit 1; \
+		$(CROSS)objcopy -O ihex out/wave_$$opt.elf out/wave_$$opt.hex || exit 1; \
+	done
+	python3 wave_compare.py $(SDK)/avr/cores/teensy4/pwm.c
+
+wave-verify: wave-test wave-prove wave-equivalence wave-compare
+	cmp out/wave_report.json ../results/wave_report.json
+	cmp out/wave_compare.json ../results/wave_compare.json
+
+out/wave_small.elf: out/wave.elf
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -o $@ $(WAVE_COMMON) out/wave_manager.o out/wave_io.o out/wave_small.o
+
+
+# Preserve the binutils-only build of the earlier probes.
+ifneq ($(shell command -v $(WAVE_CC) 2>/dev/null),)
+all: out/wave.hex
+test: wave-test
+endif

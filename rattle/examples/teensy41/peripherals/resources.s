@@ -39,7 +39,12 @@ resource_claim:
     ldmia r4, {r0-r2}
     mov r5, r0
     bl resource_stage
+.ifdef WAVE_MANAGED
+    cmp r0, #0
+    beq profile_denied
+.else
     cbz r0, profile_denied
+.endif
     mov r1, r5
     bl resource_publish
     b profile_done
@@ -57,6 +62,16 @@ resource_release:
     @ Caller has quiesced DMA, IRQ sources and pads before returning the lease.
     profile_enter
     mov r5, r1
+.ifdef WAVE_MANAGED
+    mov r6, r0
+    ldr r2, =wave_held
+    ldrb r0, [r2, r0]
+    bl wave_idle
+    cmp r0, #0
+    beq profile_denied
+    mov r0, r6
+    mov r1, r5
+.endif
 .ifdef TIMER_MANAGED
     ldr r2, =timer_slots
     add r2, r2, r0, lsl #5

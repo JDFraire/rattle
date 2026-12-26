@@ -14,6 +14,7 @@ El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062.
 | [Gestor de GPIO](GPIO_COMPARTIDO.md) | Claves por pin, relojes compartidos y nueve vectores | Dos entradas simultáneas en IRQ 157, conteo por propietario y comparación con C++ |
 | [eDMA y DMAMUX](DMA.md) | 32 canales, siete rutas, 16 IRQ compartidas e IRQ de error | Copia, cancelación, doble buffer, D-cache, scatter/gather, enlace y PIT en emulación |
 | [PIT, GPT y QuadTimer](TIMERS.md) | 22 contadores, 49 perfiles, siete vectores | Alarmas, captura, comparación y PWM en emulación con contratos y equivalencia MIR–Thumb |
+| [FlexPWM y XBAR](FLEXPWM_XBAR.md) | 16 submódulos, salidas complementarias, 161 destinos y cuatro solicitudes DMA | Recarga, protección, tiempo muerto programado y rutas con disparo simulado |
 | Blink | Pin 13, GPT1 a 1 kHz, cambio a los 500 ms | 20 009 consultas, 5 708 cambios con contador simulado |
 | UART | LPUART6, RX 0, TX 1, 115200 8N1 nominal | Inicialización, cuatro combinaciones de estado y eco de un byte en emulación |
 | I²S | SAI1, estéreo PCM16, eDMA, 44.1 y 48 kHz | Configuración y respuesta a bloques simulados |
@@ -34,6 +35,8 @@ python3 -m pip install unicorn==2.1.4 pyelftools==0.33
 make test
 python3 pac.py plan 0:LPUART6_RX 1:LPUART6_TX 18:LPI2C1_SDA 19:LPI2C1_SCL
 ```
+
+Para incluir FlexPWM y XBAR en la compilación y las pruebas se requiere también arm-none-eabi-gcc. La [verificación completa de estos bloques](FLEXPWM_XBAR.md) se ejecuta con `make wave-verify`.
 
 Para usar otro compilador compatible exporta RATTLE_HOME con bin/rattle y lib/core.rt{c,i}. Con `make index` se generan en `out/` los archivos `blocks.json` con bases e IRQ, `registers.json` con direcciones, anchos, acceso y campos, `clocks.json` con máscaras y `pins.csv` con las rutas digitales. Los datos de campos contienen desplazamiento, ancho, acceso y efecto de escritura cuando lo declara el SVD.
 

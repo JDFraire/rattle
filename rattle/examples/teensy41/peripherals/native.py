@@ -268,10 +268,12 @@ MANAGER_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
                    dma_listen=4, dma_unlisten=3, dma_events=3,
                    dma_stream=3, dma_take=3, dma_submit=4,
                    timer_start=4, timer_once=4, timer_pwm=4, timer_stop=2,
-                   timer_events=2, timer_count=2, timer_capture=2)
+                   timer_events=2, timer_count=2, timer_capture=2,
+                   pwm_start=4, pwm_update=4, pwm_events=2, pwm_stop=2, pwm_ack=2,
+                   xbar_connect=4, xbar_events=2, xbar_stop=2)
 
 
-def build(path, source, permissions, base, fold_gpio=True, client=False, fold_dma=False, fold_timer=False):
+def build(path, source, permissions, base, fold_gpio=True, client=False, fold_dma=False, fold_timer=False, special=None):
     rt = path.with_suffix('.rt')
     prefix = 'gpio_api.rt' if client else 'bus.rt'
     imports = list(MANAGER_API) if client else BUS
@@ -312,6 +314,9 @@ def build(path, source, permissions, base, fold_gpio=True, client=False, fold_dm
                 from dma_lower import specialize
                 from timer_lower import TREES
                 body = specialize(name, fn, body, TREES)
+            if special is not None:
+                from dma_lower import specialize
+                body = specialize(name, fn, body, special)
             code.extend(body)
     asm = path.with_suffix('.s')
     asm.write_text('\n'.join(code)+'\n')

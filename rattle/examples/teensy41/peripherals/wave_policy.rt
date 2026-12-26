@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+// A period includes INIT=0. Reserve 0 for refusal and require a low phase.
+#[total]
+pub fn pwm_top(ticks: u32) -> u32
+    ensures { ticks ≤ 1 → result ≡ 0 }
+    ensures { 65536 < ticks → result ≡ 0 }
+    ensures { 1 < ticks → ticks ≤ 65536 → result + 1 ≡ ticks }
+    ensures { result ≤ 65535 }
+{
+    if ticks > 65536 { 0 } else if ticks > 1 { ticks - 1 } else { 0 }
+}
+
+// Applied independently to the asserted and deasserted interval.
+#[total]
+pub fn pwm_span(width: u32, dead: u32) -> u32
+    ensures { 2047 < dead → result ≡ 0 }
+    ensures { width ≤ dead → result ≡ 0 }
+    ensures { dead ≤ 2047 → dead < width → result ≡ width }
+    ensures { result ≢ 0 → dead < result }
+{
+    if dead > 2047 { 0 } else if width > dead { width } else { 0 }
+}
+
+// RT1062 RM tables 4-5..7. Zero is the disconnected (logic low) selector.
+#[total]
+pub fn xbar_a(src: u32) -> u32
+    ensures { 87 < src → result ≡ 0 }
+    ensures { src ≡ 30 → result ≡ 0 }
+    ensures { src ≡ 31 → result ≡ 0 }
+    ensures { src ≤ 87 → src ≢ 30 → src ≢ 31 → result ≡ src }
+{
+    if src > 87 { 0 } else if src == 30 { 0 } else if src == 31 { 0 } else { src }
+}
+
+#[total]
+pub fn xbar_b(src: u32) -> u32
+    ensures { 57 < src → result ≡ 0 }
+    ensures { 1 < src → src ≤ 5 → result ≡ 0 }
+    ensures { src ≡ 10 → result ≡ 0 }
+    ensures { src ≡ 11 → result ≡ 0 }
+    ensures { src ≤ 1 → result ≡ src }
+    ensures { 5 < src → src ≤ 57 → src ≢ 10 → src ≢ 11 → result ≡ src }
+{
+    if src > 57 { 0 } else if src > 5 {
+        if src == 10 { 0 } else if src == 11 { 0 } else { src }
+    } else if src > 1 { 0 } else { src }
+}
+
+#[total]
+pub fn wave_insert(old: u32, keep: u32, bits: u32) -> u32
+    ensures { result ≡ bit_or (bit_and old keep) bits }
+{
+    (old & keep) | bits
+}
+
+#[total]
+pub fn wave_hits(status: u32, enabled: u32, scope: u32) -> u32
+    ensures { result ≡ bit_and (bit_and status enabled) scope }
+    ensures { scope ≡ 0 → result ≡ 0 }
+{
+    (status & enabled) & scope
+}
+
+#[total]
+pub fn wave_idle(active: u32) -> u32
+    ensures { active ≡ 0 → result ≡ 1 }
+    ensures { active ≢ 0 → result ≡ 0 }
+{
+    if active == 0 { 1 } else { 0 }
+}

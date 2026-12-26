@@ -6,9 +6,16 @@
 .equ EDMA, 0x400e8000
 .equ TCD,  0x400e9000
 .equ MUX,  0x400ec000
-.global dma_start, dma_poll, dma_stop, dma_buffer
+.global dma_poll, dma_buffer
+.ifdef WAVE_MANAGED
+.global wave_dma_start, wave_dma_stop
+.thumb_func
+wave_dma_start:
+.else
+.global dma_start, dma_stop
 .thumb_func
 dma_start:
+.endif
     movs r12, #0
     b dma_enter
 .thumb_func
@@ -16,7 +23,11 @@ dma_poll:
     movs r12, #1
     b dma_enter
 .thumb_func
+.ifdef WAVE_MANAGED
+wave_dma_stop:
+.else
 dma_stop:
+.endif
     movs r12, #2
     b dma_enter
 .thumb_func
@@ -31,6 +42,12 @@ dma_enter:
     bhs dma_denied
     cmp r2, #32
     bhs dma_denied
+.ifdef WAVE_MANAGED
+    @ Edge-paced memory copies have one terminal descriptor. Never allow
+    @ the FIFO double-buffer helpers to advance just one side of a copy.
+    cmp r12, #3
+    bhi dma_denied
+.endif
     mov r4, r2
     mov r10, r3
     ldr r7, =dma_busy

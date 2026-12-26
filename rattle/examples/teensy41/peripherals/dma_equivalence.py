@@ -117,6 +117,8 @@ def machine(code, start, inputs):
                 out = a | b
             elif op == "ubfx":
                 out = z.LShR(value(args[1]), a) & ((word(1) << b) - 1)
+            elif op == "lsrs":
+                out = z.LShR(a, b)
             elif op == "lsls":
                 out = a << b
             elif op == "subs":
@@ -141,7 +143,8 @@ def machine(code, start, inputs):
 
 
 def compare(image):
-    prefix = OUT / (("dma" if image.startswith("dma") else "i2s") + "_dma_policy")
+    driver = "wave" if image.startswith("wave") else "dma" if image.startswith("dma") else "i2s"
+    prefix = OUT / (driver + "_dma_policy")
     require(
         prefix.with_suffix(".rt").read_text()
         == Path("bus.rt").read_text() + "\n" + Path("dma_policy.rt").read_text(),

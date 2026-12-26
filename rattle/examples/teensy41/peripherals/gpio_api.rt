@@ -28,4 +28,12 @@ unsafe extern "C" {
     fn timer_events(profile: u32, key: u32) -> u32;
     fn timer_count(profile: u32, key: u32) -> u32;
     fn timer_capture(profile: u32, key: u32) -> u32;
+    fn pwm_start(profile: u32, key: u32, config: u32, high: u32) -> u32;
+    fn pwm_update(profile: u32, key: u32, config: u32, high: u32) -> u32;
+    fn pwm_events(profile: u32, key: u32) -> u32;
+    fn pwm_stop(profile: u32, key: u32) -> u32;
+    fn pwm_ack(profile: u32, key: u32) -> u32;
+    fn xbar_connect(profile: u32, key: u32, source: u32, mode: u32) -> u32;
+    fn xbar_events(profile: u32, key: u32) -> u32;
+    fn xbar_stop(profile: u32, key: u32) -> u32;
 }

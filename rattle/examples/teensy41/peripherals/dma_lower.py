@@ -213,6 +213,7 @@ def specialize(name, fn, fallback, trees=TREES):
         return fallback
     return [
         f'.section .text.{name},"ax"',
+        *([".balign 4"] if any(line.startswith("adr ") for line in code) else []),
         f".global {name}",
         ".thumb_func",
         name + ":",

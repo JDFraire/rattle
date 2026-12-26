@@ -101,10 +101,16 @@ def plans(name, profile, board):
     ]
 
 
+XBAR_SOURCES = (30, 31, 94, 95)  # RT1062 table 4-3, XBARA1 outputs 0..3
+
+
 def descriptor(regs, channel, kind):
     # Fixed memory buffers are per physical channel, not per client.
     src = ARENA + 1024 * channel
     dst = src + 512
+    if kind == "xbar":
+        require(channel in range(4), "XBAR request")
+        return [channel, XBAR_SOURCES[channel], src, dst, 4, 0x202, 4, 0, 4, 128, 0, 8, 0]
     if kind in ("copy", "link", "target", "pit"):
         mode = ("copy", "pit", "link", "target").index(kind)
         if mode == 1:
@@ -143,7 +149,7 @@ def descriptor(regs, channel, kind):
     ]
 
 
-def engine(regs, profiles, irq):
+def engine(regs, profiles, irq, mixed=False):
     check_map(regs)
     lines = [
         ".equ DMA_MANAGED, 1",
@@ -155,7 +161,7 @@ def engine(regs, profiles, irq):
         "dma_plans:",
     ]
     for p in profiles:
-        require(len(p.requests) == len(p.dma) and p.dma, p.name)
+        require(len(p.requests) == len(p.dma) and (mixed or p.dma), p.name)
         lines.append(".word dma_" + p.name + "_entries")
     bindings = {}
     for p in profiles:
