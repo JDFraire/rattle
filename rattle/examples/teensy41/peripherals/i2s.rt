@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+// I2S master. Requires exclusive ownership of PLL4, SAI1, DMA 0/1 and pads.
+// Return zero without touching hardware for an unsupported sample rate.
+pub unsafe fn i2s_pll(rate: u32) -> u32 {
+    unsafe {
+        let fraction = audio_fraction(rate);
+        if fraction == 0 { 0 } else {
+            write_ccm_analog_pll_audio(0x11301c);
+            write_ccm_analog_pll_audio_num(fraction);
+            write_ccm_analog_pll_audio_denom(1000);
+            write_ccm_analog_pll_audio_clr(0x1000);
+            1
+        }
+    }
+}
+
+pub unsafe fn i2s_locked() -> u32 {
+    unsafe { keep_bits(read_ccm_analog_pll_audio(), 0x80000000) }
+}
+
+// The caller waits for LOCK first and supplies the same rate.
+pub unsafe fn i2s_root(rate: u32) -> u32 {
+    unsafe {
+        let div = audio_divisor(rate);
+        if div == 0 { 0 } else {
+            write_ccm_analog_misc2_clr(0x808000);
+            write_ccm_analog_pll_audio_clr(0x10000);
+            write_ccm_cscmr1((read_ccm_cscmr1() & 0xfffff3ff) | 0x800);
+            let other = read_ccm_cs1cdr() & 0xfffffe00;
+            if div == 15 {
+                write_ccm_cs1cdr(other | 0xce);
+            } else {
+                write_ccm_cs1cdr(other | 0xcd);
+            }
+            enable_sai1();
+            enable_iomuxc();
+            enable_iomuxcgpr();
+            write_iomuxc_gpr_gpr1((read_iomuxc_gpr_gpr1() & 0xfffffff8) | 0x80000);
+            1
+        }
+    }
+}
+
+pub unsafe fn i2s_pins() {
+    unsafe {
+        route_7_sai1_tx_data00(0x30, 0);
+        route_8_sai1_rx_data00(0x10000, 0);
+        route_20_sai1_rx_sync(0x30, 0);
+        route_21_sai1_rx_bclk(0x30, 0);
+        route_23_sai1_mclk(0x31, 0);
+    }
+}
+
+pub unsafe fn i2s_format() {
+    unsafe {
+        // FIFO and logic reset. RX generates BCLK and WS. TX syncs to RX.
+        write_sai1_tcsr(0x03000000);
+        write_sai1_rcsr(0x03000000);
+        write_sai1_tcsr(0);
+        write_sai1_rcsr(0);
+        write_sai1_tmr(0);
+        write_sai1_rmr(0);
+        write_sai1_tcr1(16);
+        write_sai1_rcr1(0);
+        write_sai1_tcr2(0x47000001);
+        write_sai1_rcr2(0x07000001);
+        write_sai1_tcr3(0x10000);
+        write_sai1_rcr3(0x10000);
+        // Two 32-bit slots, MSB first, active low WS one clock early.
+        write_sai1_tcr4(0x10011f1b);
+        write_sai1_rcr4(0x11f1b);
+        write_sai1_tcr5(0x1f1f1f00);
+        write_sai1_rcr5(0x1f1f1f00);
+    }
+}
+
+// TCD0 sends the upper half of TDR0, TCD1 reads the upper half of RDR0.
+// Buffers are 128 stereo frames each, uncached, disjoint from ENET and MSP.
+pub unsafe fn audio_tx_dma() {
+    unsafe {
+        write_dma0_tcd_0_tcd_saddr(0x20260000);
+        write_dma0_tcd_0_tcd_soff(2);
+        write_dma0_tcd_0_tcd_attr(0x101);
+        write_dma0_tcd_0_tcd_nbytes_mlno(2);
+        write_dma0_tcd_0_tcd_slast(0xfffffe00);
+        write_dma0_tcd_0_tcd_daddr(0x40384022);
+        write_dma0_tcd_0_tcd_doff(0);
+        write_dma0_tcd_0_tcd_citer_elinkno(256);
+        write_dma0_tcd_0_tcd_dlastsga(0);
+        write_dma0_tcd_0_tcd_csr(0);
+        write_dma0_tcd_0_tcd_biter_elinkno(256);
+    }
+}
+
+pub unsafe fn audio_rx_dma() {
+    unsafe {
+        write_dma0_tcd_1_tcd_saddr(0x403840a2);
+        write_dma0_tcd_1_tcd_soff(0);
+        write_dma0_tcd_1_tcd_attr(0x101);
+        write_dma0_tcd_1_tcd_nbytes_mlno(2);
+        write_dma0_tcd_1_tcd_slast(0);
+        write_dma0_tcd_1_tcd_daddr(0x20260200);
+        write_dma0_tcd_1_tcd_doff(2);
+        write_dma0_tcd_1_tcd_citer_elinkno(256);
+        write_dma0_tcd_1_tcd_dlastsga(0xfffffe00);
+        write_dma0_tcd_1_tcd_csr(0);
+        write_dma0_tcd_1_tcd_biter_elinkno(256);
+    }
+}
+
+pub unsafe fn i2s_start() {
+    unsafe {
+        enable_dma();
+        write_dma0_cerq(0);
+        write_dma0_cerq(1);
+        write_dmamux_chcfg_0(0);
+        write_dmamux_chcfg_1(0);
+        audio_tx_dma();
+        audio_rx_dma();
+        write_dmamux_chcfg_0(0x80000014);
+        write_dmamux_chcfg_1(0x80000013);
+        write_dma0_serq(0);
+        write_dma0_serq(1);
+        // Seed both stereo slots before the clock starts.
+        write_sai1_tdr_0(0x13570000);
+        write_sai1_tdr_0(0x24680000);
+        write_sai1_tcsr(0x90000001);
+        write_sai1_rcsr(0x90000001);
+    }
+}
+
+pub unsafe fn i2s_errors() -> u32 {
+    unsafe { audio_fault(read_sai1_rcsr(), read_sai1_tcsr(), read_dma0_err()) }
+}

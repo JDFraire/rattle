@@ -1,6 +1,6 @@
 # Periféricos de Teensy 4.1 desde Rattle
 
-El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062. El segundo genera funciones para habilitar relojes, seleccionar rutas y manejar GPIO. Cada aplicación incluye los recursos que pide. El tercer nivel son los drivers de protocolo. Hay firmwares de prueba para GPT1, GPIO, LPUART6 y el enlace Ethernet nativo. No hay RTOS ni dependencia de Teensyduino.
+El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062. El segundo genera funciones para habilitar relojes, seleccionar rutas y manejar GPIO. Cada aplicación incluye los recursos que pide. El tercer nivel son los drivers de protocolo. Hay firmwares de prueba para GPT1, GPIO, LPUART6, I²S y el enlace Ethernet nativo. No hay RTOS ni dependencia de Teensyduino.
 
 | Nivel | Cobertura de esta revisión | Validación |
 |---|---|---|
@@ -9,6 +9,7 @@ El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062.
 | Pines | 55 GPIO y 459 opciones digitales de multiplexado | Entrada, salida, lectura, nivel, mux, control eléctrico y selector de entrada emulados |
 | Blink | Pin 13, GPT1 a 1 kHz, cambio a los 500 ms | 20 009 consultas, 5 708 cambios con contador simulado |
 | UART | LPUART6, RX 0, TX 1, 115200 8N1 nominal | Inicialización, cuatro combinaciones de estado y eco de un byte en emulación |
+| I²S | SAI1, estéreo PCM16, eDMA, 44.1 y 48 kHz | Configuración y respuesta a bloques simulados |
 | Ethernet nativo | ENET1, RMII, MDIO y descriptores | Pruebas de enlace simulado y de propiedad de buffers |
 
 [Resultados medidos](../results/peripherals.json). Ninguna prueba actuó sobre una placa. El número de bloques incluye recursos internos del chip y varias instancias del mismo tipo. Algunas alternativas del silicio carecen de conexión útil en la placa. El inventario digital no representa canales analógicos ni todas las conexiones dedicadas. Los periféricos no se encienden juntos.
@@ -69,6 +70,29 @@ make verify
 ```
 
 `make verify` exige theorem y typing para el módulo puro y para la función de Blink. Debe fallar la segunda poscondición de la variante que admite 1 519 bytes de recepción. Además se repite la emulación y se comparan sus resultados con la matriz guardada. La generación de firmware con make a secas omite las pruebas. El verificador trabaja sobre las funciones fuente por separado del emisor ARM. Los accesos unsafe, los datos de NXP, la secuencia de inicialización, el código máquina y los efectos físicos quedan fuera del teorema. Un registro declarado de lectura puede tener efectos al leerse. No se deben recorrer los registros en una placa.
+
+## I²S nativo, entrada y salida
+
+[i2s.rt](i2s.rt) configura SAI1 en modo maestro, estéreo Philips I²S, PCM16 en la mitad alta de dos ranuras de 32 bits, MSB primero, con un pulso de BCLK de adelanto para WS. RX genera los relojes y TX se sincroniza con RX. Es un diagnóstico digital con un patrón fijo. No reproduce ni graba audio. SAI2 y SAI3 tienen acceso de registro y sondeo, sin el ejemplo dúplex de SAI1.
+
+| Señal | Pin | Dirección respecto al Teensy |
+|---|---:|---|
+| TX | 7 | Salida |
+| RX | 8 | Entrada |
+| LRCLK / WS | 20 | Salida |
+| BCLK | 21 | Salida |
+| MCLK | 23 | Salida |
+
+| Imagen | LRCLK | BCLK | MCLK |
+|---|---:|---:|---:|
+| i2s44100.hex | 44 100 Hz | 2 822 400 Hz | 11 289 600 Hz |
+| i2s48000.hex | 48 000 Hz | 3 072 000 Hz | 12 288 000 Hz |
+
+Son [valores calculados](../results/audio.json) a partir de la configuración de PLL4 y SAI1. [audio_policy.rt](audio_policy.rt) comprueba por contrato la selección de parámetros, orden del patrón estéreo y máscaras de error. Una tasa no admitida se rechaza antes de escribir. La prueba negativa cambia el numerador de 672 a 673 para 48 kHz y debe fallar. [audio_test.py](audio_test.py) prueba ambos HEX desde su entrada IVT, inspecciona los descriptores e inyecta un bloque correcto, uno con canales intercambiados y un error DMA. No simula la forma de onda eléctrica.
+
+Para la prueba física apaga la placa y desconecta todo, incluido el Audio Shield. Une únicamente los pines 7 y 8. Usa una placa de pruebas y carga una imagen. El LED del pin 13 se enciende si el diagnóstico detecta por primera vez 128 tramas consecutivas en memoria con 0x1357 a la izquierda y 0x2468 a la derecha sin errores detectados. Si no enciende, revisa el puente y mide los relojes. Al encenderse queda fijo. No comprueba la continuidad a largo plazo. Evita conectar amplificadores, bocinas o audífonos a este patrón de prueba.
+
+El ejemplo usa PLL4 en exclusiva y reserva por diseño dos buffers de 512 bytes en OCRAM sin caché. TX comienza en 0x20260000 y RX en 0x20260200. El arranque mantiene libre esa región y utiliza la pila en otra zona. eDMA 0 transmite y eDMA 1 recibe. Las transferencias circulares son de media palabra. Para una aplicación con audio variable se requiere coordinar la propiedad de los bloques entre la CPU y el DMA. La configuración de códecs externos como el SGTL5000 por I²C no forma parte del diagnóstico.
 
 ## Ethernet nativo
 

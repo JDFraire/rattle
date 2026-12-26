@@ -8,6 +8,7 @@ sys.path.insert(0, '..')
 from prove import check
 
 source = Path('policy.rt').resolve()
+audio = Path("audio_policy.rt").resolve()
 os.chdir('..')
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
@@ -15,3 +16,6 @@ with tempfile.TemporaryDirectory() as d:
     mutant = root/'mutant.rt'
     mutant.write_text(source.read_text().replace('bytes > 1518', 'bytes > 1519'))
     check(root, mutant, True, '1519-byte frame')
+    check(root, audio, False, 'I2S')
+    mutant.write_text(audio.read_text().replace('48000 { 672 }','48000 { 673 }'))
+    check(root, mutant, True, 'I2S clock')

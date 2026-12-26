@@ -123,7 +123,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['all','driver','plan'])
     parser.add_argument('args', nargs='*')
-    parser.add_argument('--name', choices=['custom','blink_io','uart','enet','frames'], default='custom')
+    parser.add_argument('--name', choices=['custom','blink_io','uart','enet','frames','i2s'], default='custom')
     parser.add_argument('--pin', type=int, action='append', default=[])
     parser.add_argument('--route', action='append', default=[])
     parser.add_argument('--shared', action='store_true')

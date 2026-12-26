@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -37,6 +37,7 @@ out/%.hex: out/%.elf
 test: all index
 	python3 pac.py all
 	python3 test.py
+	python3 audio_test.py
 clean:
 	rm -rf out
 
@@ -65,3 +66,12 @@ verify: prove test
 	$(MAKE) -C .. prove
 	cmp out/coverage.csv ../results/coverage.csv
 	cmp out/test.json ../results/peripherals.json
+	cmp out/audio.json ../results/audio.json
+
+out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
+	cat audio_policy.rt i2s.rt > out/audio.rt
+	python3 pac.py driver out/audio.rt --name i2s --pin 13 --route 7:SAI1_TX_DATA00 --route 8:SAI1_RX_DATA00 --route 20:SAI1_RX_SYNC --route 21:SAI1_RX_BCLK --route 23:SAI1_MCLK
+out/i2s%.elf: i2s.s out/i2s.o $(CORE)/board.s $(CORE)/flash.ld
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_I2S=1 --defsym RATE=$* -o out/i2s$*_boot.o $(CORE)/board.s
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/i2s$*.map -o $@ out/i2s$*_boot.o out/i2s.o
+.PRECIOUS: out/i2s%.elf

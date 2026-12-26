@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+// 24 MHz * (28 + numerator/1000) / 4 / divider = 256 * Fs.
+#[total]
+pub fn audio_fraction(rate: u32) -> u32
+    ensures { rate ≡ 44100 → result ≡ 224 }
+    ensures { rate ≡ 48000 → result ≡ 672 }
+    ensures { rate ≢ 44100 → rate ≢ 48000 → result ≡ 0 }
+{
+    if rate == 44100 { 224 } else if rate == 48000 { 672 } else { 0 }
+}
+
+#[total]
+pub fn audio_divisor(rate: u32) -> u32
+    ensures { rate ≡ 44100 → result ≡ 15 }
+    ensures { rate ≡ 48000 → result ≡ 14 }
+    ensures { rate ≢ 44100 → rate ≢ 48000 → result ≡ 0 }
+{
+    if rate == 44100 { 15 } else if rate == 48000 { 14 } else { 0 }
+}
+
+// One stereo PCM16 frame in little-endian RAM, left halfword first.
+#[total]
+pub fn stereo_match(frame: u32) -> u32
+    ensures { frame ≡ 610800471 → result ≡ 1 }
+    ensures { frame ≢ 610800471 → result ≡ 0 }
+{
+    if frame == 0x24681357 { 1 } else { 0 }
+}
+
+#[total]
+pub fn audio_fault(rx: u32, tx: u32, dma: u32) -> u32
+    ensures { result ≡ bit_or (bit_and (bit_or rx tx) 786432) (bit_and dma 3) }
+{
+    ((rx | tx) & 0xc0000) | (dma & 3)
+}

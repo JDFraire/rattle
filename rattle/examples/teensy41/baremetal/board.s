@@ -57,6 +57,9 @@ reset:
     dsb
     isb
 
+.ifdef RATTLE_I2S
+    .include "i2s.s"
+.else
 .ifdef RATTLE_ENET
     .include "enet.s"
 .else
@@ -132,6 +135,7 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
 .endif
 .endif
 .endif
