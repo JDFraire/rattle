@@ -1,0 +1,6 @@
+load("//bazel:rules.bzl", "rattle_library")
+
+# The native proof target only covers the pure state transition.
+rattle_library(
+    name = "blink",
+)

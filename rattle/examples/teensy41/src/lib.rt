@@ -1,0 +1,7 @@
+#[total]
+pub fn blink(elapsed: u32, level: bool) -> bool
+    ensures { elapsed < 500 → result ≡ level }
+    ensures { 500 ≤ elapsed → result ≡ not level }
+{
+    if elapsed < 500 { level } else { !level }
+}
