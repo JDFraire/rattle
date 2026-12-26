@@ -52,7 +52,8 @@ vectors:
 .endr
 .word dma_irq0, dma_irq1, dma_irq2, dma_irq3, dma_irq4, dma_irq5, dma_irq6, dma_irq7
 .word dma_irq8, dma_irq9, dma_irq10, dma_irq11, dma_irq12, dma_irq13, dma_irq14, dma_irq15
-.rept 144
+.word dma_error_irq
+.rept 143
 .word fault
 .endr
 .else
@@ -90,6 +91,9 @@ reset:
     isb
 
 .ifdef RATTLE_DMA
+.ifdef DMA_CACHE
+    .include "dma_cache_boot.s"
+.endif
     .include "dma_demo.s"
 .else
 .ifdef GPIO_SHARED

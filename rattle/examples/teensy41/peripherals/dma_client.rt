@@ -20,3 +20,12 @@ pub unsafe fn audio_drain(key: u32) -> u32 {
 pub unsafe fn copy_arm(key: u32) -> u32 {
     unsafe { dma_start(0, key, 0, 512) }
 }
+
+// Two independent streams. Always drain both on any arm failure.
+pub unsafe fn audio_stream_arm(key: u32) -> u32 {
+    unsafe {
+        if dma_stream(0, key, 1) != 1 { 0 }
+        else if dma_stream(0, key, 0) == 1 { 1 }
+        else { 0 }
+    }
+}

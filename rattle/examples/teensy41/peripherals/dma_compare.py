@@ -2,10 +2,11 @@
 """Compare scalar decisions only. No DMA timing or peripheral throughput inferred."""
 
 import json
-from pathlib import Path
 import random
+from pathlib import Path
+
 from elftools.elf.elffile import ELFFile
-from unicorn import Uc, UC_ARCH_ARM, UC_MODE_MCLASS, UC_MODE_THUMB, UC_HOOK_CODE
+from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_MCLASS, UC_MODE_THUMB, Uc
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
     UC_ARM_REG_PC,
@@ -16,9 +17,9 @@ from unicorn.arm_const import (
     UC_ARM_REG_SP,
     UC_CPU_ARM_CORTEX_M7,
 )
+
 from catalog import OUT
 from native import build, mir, require
-from dma_lower import TREES
 
 BASE, SP = 0x100000, 0x20280000
 
@@ -66,7 +67,7 @@ def measure(path, name, samples):
         code = section.data()[offset:]
     u = Uc(UC_ARCH_ARM, UC_MODE_MCLASS | UC_MODE_THUMB)
     u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
-    u.mem_map(BASE, 4096)
+    u.mem_map(BASE, (len(code) + 4095) & ~4095)
     u.mem_map(SP - 4096, 4096)
     u.mem_write(BASE, code)
     depths = []
@@ -104,7 +105,7 @@ if __name__ == "__main__":
         mir("bus.rt", OUT / "raw_bus.rtm"),
     )
     out = {}
-    for name in TREES:
+    for name in ("dma_result", "dma_quiet", "dma_route", "dma_length"):
         samples = list(cases(name))
         generic, raw = measure(OUT / "dma_generic.o", name, samples)
         actual, stats = measure(OUT / "dma.elf", name, samples)
@@ -112,7 +113,8 @@ if __name__ == "__main__":
         best = [min(row) for row in zip(*(c[0] for c in controls))]
         baseline = {k: min(c[1][k] for c in controls) for k in stats}
         require(
-            all(a <= b for a, b in zip(actual, best)) and all(stats[k] <= baseline[k] for k in stats),
+            all(a <= b for a, b in zip(actual, best))
+            and all(stats[k] <= baseline[k] for k in stats),
             (name, stats, baseline),
         )
         wins = sum(a < b for a, b in zip(actual, best))

@@ -65,14 +65,48 @@ pub fn dma_quiet(csr: u32, requests: u32, mask: u32, mux: u32) -> u32
     else if mux != 0 { 0 } else { 1 }
 }
 
+// CTR.DminLine counts log2(words). Only 32-byte cache lines are supported.
 #[total]
-pub fn dma_cache_ok(ccr: u32, clock: u32) -> u32
-    ensures { bit_and ccr 65536 ≢ 0 → result ≡ 0 }
+pub fn dma_cache_ok(ccr: u32, clock: u32, ctr: u32) -> u32
     ensures { bit_and clock 192 ≢ 192 → result ≡ 0 }
-    ensures { bit_and ccr 65536 ≡ 0 → bit_and clock 192 ≡ 192 → result ≡ 1 }
+    ensures { result ≡ 2 → bit_and ctr 983040 ≡ 196608 }
+    ensures { result ≡ 2 → bit_and ccr 65536 ≢ 0 }
+    ensures { result ≡ 1 → bit_and ccr 65536 ≡ 0 }
+    ensures { bit_and ccr 65536 ≢ 0 → bit_and ctr 983040 ≢ 196608 → result ≡ 0 }
+    ensures { bit_and clock 192 ≡ 192 → bit_and ccr 65536 ≡ 0 → result ≡ 1 }
+    ensures { bit_and clock 192 ≡ 192 → bit_and ccr 65536 ≢ 0 → bit_and ctr 983040 ≡ 196608 → result ≡ 2 }
 {
-    if (ccr & 0x10000) != 0 { 0 }
-    else if (clock & 192) != 192 { 0 } else { 1 }
+    if (clock & 192) != 192 { 0 }
+    else if (ccr & 0x10000) == 0 { 1 }
+    else if (ctr & 0xf0000) == 0x30000 { 2 } else { 0 }
+}
+
+// ESG must have retired, the other bank must be terminal (DREQ), and its
+// channel ID must agree with the expected handoff. ACTIVE may be set.
+#[total]
+pub fn dma_bank(state: u32, csr: u32, errors: u32, mask: u32) -> u32
+    ensures { bit_and errors mask ≢ 0 → result ≡ 0 }
+    ensures { result ≢ 0 → bit_and csr 184 ≡ 8 }
+    ensures { result ≡ 1 → state ≡ 1 }
+    ensures { result ≡ 1 → bit_and csr 7936 ≡ 256 }
+    ensures { result ≡ 2 → state ≡ 2 }
+    ensures { result ≡ 2 → bit_and csr 7936 ≡ 0 }
+    ensures { state ≡ 1 → bit_and csr 184 ≡ 8 → bit_and csr 7936 ≡ 256 → bit_and errors mask ≡ 0 → result ≡ 1 }
+    ensures { state ≡ 2 → bit_and csr 184 ≡ 8 → bit_and csr 7936 ≡ 0 → bit_and errors mask ≡ 0 → result ≡ 2 }
+{
+    if (errors & mask) != 0 { 0 }
+    else if (csr & 0xb8) != 8 { 0 }
+    else if state == 1 { if (csr & 0x1f00) == 256 { 1 } else { 0 } }
+    else if state == 2 { if (csr & 0x1f00) == 0 { 2 } else { 0 } }
+    else { 0 }
+}
+
+#[total]
+pub fn dma_trigger(channel: u32) -> u32
+    ensures { 3 < channel → result ≡ 0 }
+    ensures { channel ≤ 3 → result ≡ 3758096384 }
+{
+    if channel > 3 { 0 } else { 0xe0000000 }
 }
 
 // Each completion vector covers exactly channels n and n+16.

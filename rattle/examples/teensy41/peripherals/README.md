@@ -12,7 +12,7 @@ El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062.
 | [GPIO con IRQ](GPIO.md) | 55 pines con banco normal o rápido, entrada, salida y drenador abierto | 110 rutas emuladas, dos HEX con interrupción en pin 2 y LED en pin 13 |
 | [Propiedad común](RECURSOS.md) | Perfiles de UART, I²S, Ethernet, SPI e I²C con arbitraje frente a GPIO | Contratos de reserva y cierre, 196 parejas de perfiles y 324 conflictos de pin |
 | [Gestor de GPIO](GPIO_COMPARTIDO.md) | Claves por pin, relojes compartidos y nueve vectores | Dos entradas simultáneas en IRQ 157, conteo por propietario y comparación con C++ |
-| [eDMA y DMAMUX](DMA.md) | 32 canales, siete rutas, 16 IRQ compartidas | Copias, arbitraje de fuente, cancelación y cierre en emulación |
+| [eDMA y DMAMUX](DMA.md) | 32 canales, siete rutas, 16 IRQ compartidas e IRQ de error | Copia, cancelación, doble buffer, D-cache, scatter/gather, enlace y PIT en emulación |
 | Blink | Pin 13, GPT1 a 1 kHz, cambio a los 500 ms | 20 009 consultas, 5 708 cambios con contador simulado |
 | UART | LPUART6, RX 0, TX 1, 115200 8N1 nominal | Inicialización, cuatro combinaciones de estado y eco de un byte en emulación |
 | I²S | SAI1, estéreo PCM16, eDMA, 44.1 y 48 kHz | Configuración y respuesta a bloques simulados |
@@ -100,7 +100,7 @@ Son [valores calculados](../results/audio.json) a partir de la configuración de
 
 Para la prueba física apaga la placa y desconecta todo, incluido el Audio Shield. Une únicamente los pines 7 y 8. Usa una placa de pruebas y carga una imagen. El LED del pin 13 se enciende si el diagnóstico detecta por primera vez 128 tramas consecutivas en memoria con 0x1357 a la izquierda y 0x2468 a la derecha sin errores detectados. Si no enciende, revisa el puente y mide los relojes. Al encenderse queda fijo. No comprueba la continuidad a largo plazo. Evita conectar amplificadores, bocinas o audífonos a este patrón de prueba.
 
-El ejemplo usa PLL4 en exclusiva y reserva por diseño dos buffers de 512 bytes en OCRAM sin caché. TX comienza en 0x20260000 y RX en 0x20260200. El arranque mantiene libre esa región y utiliza la pila en otra zona. eDMA 0 transmite y eDMA 1 recibe. TX transmite de forma circular. RX captura 256 medias palabras con DREQ. El [gestor DMA](DMA.md) detiene ambas rutas antes de que la CPU inspeccione el bloque. Para una aplicación con audio variable se requiere coordinar la propiedad de los bloques entre la CPU y el DMA. La configuración de códecs externos como el SGTL5000 por I²C no forma parte del diagnóstico.
+El ejemplo usa PLL4 en exclusiva y reserva por diseño dos buffers de 512 bytes en OCRAM con líneas exclusivas. TX comienza en 0x20260000 y RX en 0x20260200. El arranque mantiene libre esa región y utiliza la pila en otra zona. eDMA 0 transmite y eDMA 1 recibe. TX transmite de forma circular. RX captura 256 medias palabras con DREQ. El [gestor DMA](DMA.md) detiene ambas rutas antes de que la CPU inspeccione el bloque. Las variantes [stream44100 y stream48000](DMA.md) alternan dos mitades por dirección con devolución explícita y detección de retrasos. La configuración de códecs externos como el SGTL5000 por I²C no forma parte del diagnóstico.
 
 ## Ethernet nativo
 

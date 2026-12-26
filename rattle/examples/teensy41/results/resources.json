@@ -9,8 +9,8 @@
   "standalone_state_bytes": {
     "uart": 24,
     "enet": 48,
-    "i2s44100": 44,
-    "i2s48000": 44
+    "i2s44100": 172,
+    "i2s48000": 172
   },
   "physical_validation": false
 }

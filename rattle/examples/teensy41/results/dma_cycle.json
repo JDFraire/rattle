@@ -1,0 +1,38 @@
+{
+  "copy_512_uncached": {
+    "instructions": 1136,
+    "observed_stack": 168,
+    "cpp_policies": {
+      "O2": 1139,
+      "O3": 1139,
+      "Os": 1139
+    }
+  },
+  "copy_512_cached": {
+    "instructions": 1358,
+    "observed_stack": 168,
+    "cpp_policies": {
+      "O2": 1366,
+      "O3": 1366,
+      "Os": 1366
+    }
+  },
+  "rx_two_banks_uncached": {
+    "instructions": 2176,
+    "observed_stack": 168,
+    "cpp_policies": {
+      "O2": 2194,
+      "O3": 2194,
+      "Os": 2196
+    }
+  },
+  "rx_two_banks_cached": {
+    "instructions": 2499,
+    "observed_stack": 168,
+    "cpp_policies": {
+      "O2": 2524,
+      "O3": 2524,
+      "Os": 2526
+    }
+  }
+}

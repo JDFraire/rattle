@@ -59,6 +59,9 @@ with tempfile.TemporaryDirectory() as d:
         ('(requests & mask) != 0', '(requests & 0) != 0', 'pending DMA release'),
         ('owner != ticket', 'owner != owner', 'foreign DMA ticket'),
         ('else if listeners != 0 { 0 }', 'else if listeners != 0 { 1 }', 'release with live listener'),
+        ('(ctr & 0xf0000) == 0x30000', '(ctr & 0xf0000) == 0', 'wrong cache line'),
+        ('(csr & 0xb8) != 8', '(csr & 0xa8) != 8', 'bank still linked'),
+        ('channel > 3 { 0 }', 'channel > 2 { 0 }', 'invalid PIT channel'),
         ('source > 127', 'source > 128', 'DMAMUX reserved bit'),
     ]:
         if dma.read_text().count(before) != 1:

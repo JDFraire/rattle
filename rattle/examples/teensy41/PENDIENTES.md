@@ -53,10 +53,13 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 - [x] G05. Comparar en emulación el cuerpo de la IRQ 157 con un [control C++ equivalente](results/gpio_irq_compare.json) para siete cargas. Conservar las ventajas mediante pruebas de regresión.
 
 - [x] D01. [Motor eDMA](peripherals/DMA.md) con 32 canales, fuentes exclusivas, 16 vectores de finalización y siete rutas. Ver [pruebas](results/dma.json).
-- [x] D02. [Contratos de posesión](peripherals/dma_model.rt), rechazo de cinco mutaciones y [comparación de cuatro decisiones contra C++](results/dma_compare.json).
+- [x] D02. [Contratos de posesión](peripherals/dma_model.rt), rechazo de ocho mutaciones y [comparación de cuatro decisiones contra C++](results/dma_compare.json).
 - [x] D03. Integrar SAI1 con RX de un bloque, TX circular y devolución antes de la lectura por la CPU. Probar errores tardíos y ajenos en ambas tasas.
-- [ ] D04. Añadir IRQ de error, scatter/gather, enlace entre canales, disparos PIT y doble buffer. Medir con caché activa y comprobar coherencia CPU–DMA.
-- [ ] D05. Completar perfiles y transacciones físicas de ADC, UART y SPI con DMA. Ejecutar T07 y medir el costo del ciclo completo contra un control equivalente.
+- [x] D04. [Doble buffer, coherencia de caché y scatter/gather](results/dma_stream.json) en emulación. Verificar error compartido, enlace mayor, PIT 0–3 y retrasos de la CPU.
+- [x] D05A. Probar solicitudes de ADC1, LPUART6 y LPSPI4, arranque con caché, dos tasas de audio y [ciclo de reserva a cierre](results/dma_cycle.json) con control C++.
+- [x] D05B. Comprobar equivalencia MIR–Thumb de las diez políticas puras en las imágenes que las enlazan. Ver [alcance y límites](peripherals/DMA.md).
+- [ ] D05C. T07 en placa. Medir coherencia con caché activa, errores y latencia de IRQ, PIT, caudal, jitter y margen de reposición. Validar ADC, UART y SPI con dispositivos reales.
+- [ ] D06. Extender la prueba al adaptador MMIO y la intercalación de peticiones de bus e interrupciones. Las pruebas actuales inyectan carreras concretas.
 
 ### v0.3 · Garantías de hardware y concurrencia
 

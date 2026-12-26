@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py gpio_lower.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/dma.hex out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/dma_cached.hex out/dma.hex out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/stream44100.hex out/stream48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -39,6 +39,7 @@ test: all index out/gpio_all.elf
 	python3 test.py
 	python3 audio_test.py
 	python3 dma_test.py
+	python3 dma_stream_test.py
 	python3 gpio_test.py
 	python3 gpio_shared_test.py
 	python3 resources_test.py
@@ -72,6 +73,7 @@ verify: prove test
 	cmp out/test.json ../results/peripherals.json
 	cmp out/audio.json ../results/audio.json
 	cmp out/dma.json ../results/dma.json
+	cmp out/dma_stream.json ../results/dma_stream.json
 	cmp out/gpio.json ../results/gpio.json
 	cmp out/gpio_shared.json ../results/gpio_shared.json
 	cmp out/resources.json ../results/resources.json
@@ -82,7 +84,10 @@ out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
 out/i2s%.elf: i2s.s out/i2s.o out/i2s_manager.o $(CORE)/board.s $(CORE)/flash.ld
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_I2S=1 --defsym RATE=$* -o out/i2s$*_boot.o $(CORE)/board.s
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/i2s$*.map -o $@ out/i2s$*_boot.o out/i2s.o out/i2s_manager.o
-.PRECIOUS: out/i2s%.elf
+out/stream%.elf: i2s.s out/i2s.o out/i2s_manager.o $(CORE)/board.s $(CORE)/flash.ld
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_I2S=1 --defsym STREAM=1 --defsym RATE=$* -o out/stream$*_boot.o $(CORE)/board.s
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/stream$*.map -o $@ out/stream$*_boot.o out/i2s.o out/i2s_manager.o
+.PRECIOUS: out/i2s%.elf out/stream%.elf
 
 GPIO_GEN := gpio_irq.rt gpio_pin.rt.in gpio_policy.rt $(GEN)
 out/gpio.o: $(GPIO_GEN) | out/index
@@ -129,20 +134,34 @@ gpio-irq-compare: out/gpio_all.elf
 	done
 	python3 gpio_irq_compare.py
 
-out/i2s_manager.o out/dma_manager.o: dma.py dma.s dma_lower.py dma_policy.rt dma_client.rt gpio_api.rt
-out/dma_manager.o: dma_irq.s gpio_owner.rt
+out/i2s_manager.o out/dma_manager.o: dma.py dma.s dma_stream.s dma_lower.py dma_policy.rt dma_client.rt gpio_api.rt
+out/dma_manager.o: dma_irq.s dma_extra.s gpio_owner.rt
 out/dma_boot.o: $(CORE)/board.s dma_demo.s | out
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_DMA=1 -o $@ $<
+out/dma_cached_boot.o: $(CORE)/board.s dma_demo.s dma_cache_boot.s | out
+	$(CROSS)as $(ASFLAGS) --defsym RATTLE_DMA=1 --defsym DMA_CACHE=1 -o $@ $<
+out/dma_cached.elf: out/dma_cached_boot.o out/dma_manager.o $(CORE)/flash.ld
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/dma_cached.map -o $@ $(filter %.o,$^)
 out/dma.elf: out/dma_boot.o out/dma_manager.o $(CORE)/flash.ld
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/dma.map -o $@ $(filter %.o,$^)
 .PHONY: dma-test
-dma-test: out/dma.hex out/i2s44100.hex out/i2s48000.hex
+dma-test: out/dma_cached.hex out/dma.hex out/i2s44100.hex out/i2s48000.hex out/stream44100.hex out/stream48000.hex
 	python3 dma_test.py
+	python3 dma_stream_test.py
 	python3 audio_test.py
 
 .PHONY: dma-compare
-dma-compare: out/dma.elf
+dma-compare: out/dma.hex
 	for opt in O2 O3 Os; do \
 		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c dma_control.cpp -o out/d_$$opt.o || exit 1; \
 	done
 	python3 dma_compare.py
+	for opt in O2 O3 Os; do \
+		$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -o out/control_$$opt.elf out/dma_boot.o out/dma_plan.o out/dma_resource.o out/d_$$opt.o out/dma_shared_irq.o out/dma_dma_client.o || exit 1; \
+		$(CROSS)objcopy -O ihex out/control_$$opt.elf out/control_$$opt.hex || exit 1; \
+	done
+	python3 dma_cycle.py
+
+.PHONY: dma-equivalence
+dma-equivalence: out/dma_cached.elf out/dma.elf out/i2s44100.elf out/i2s48000.elf out/stream44100.elf out/stream48000.elf
+	python3 dma_equivalence.py

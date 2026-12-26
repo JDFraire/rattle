@@ -43,10 +43,74 @@
     bne 3b
     dsb
     mov r0, r7
+ .ifdef STREAM
+    bl audio_stream_arm
+ .else
     bl audio_arm
+ .endif
     cmp r0, #1
     bne audio_failed
     bl i2s_start
+ .ifdef STREAM
+    @ Service TX and RX independently. RX admission requires the terminal
+    @ descriptor of the other bank, so no late CPU can lose ownership.
+    movs r5, #32
+stream_wait:
+    ldr r6, =100000
+stream_service:
+    bl i2s_errors
+    cmp r0, #0
+    bne audio_failed
+    movs r0, #0
+    mov r1, r7
+    movs r2, #0
+    bl dma_take
+    cbz r0, stream_rx
+    mov r3, r0
+    movs r0, #0
+    mov r1, r7
+    movs r2, #0
+    bl dma_submit
+    cmp r0, #1
+    bne audio_failed
+stream_rx:
+    movs r0, #0
+    mov r1, r7
+    movs r2, #1
+    bl dma_take
+    cbnz r0, stream_read
+    .irp ch,0,1
+    movs r0, #0
+    mov r1, r7
+    movs r2, #\ch
+    bl dma_poll
+    cmp r0, #1
+    bne audio_failed
+    .endr
+    subs r6, #1
+    bne stream_service
+    b audio_failed
+stream_read:
+    mov r4, r0
+    mov r8, r0
+    movs r6, #64
+1:  ldr r0, [r4], #4
+    bl stereo_match
+    cmp r0, #1
+    bne audio_failed
+    subs r6, #1
+    bne 1b
+    movs r0, #0
+    mov r1, r7
+    movs r2, #1
+    mov r3, r8
+    bl dma_submit
+    cmp r0, #1
+    bne audio_failed
+    subs r5, #1
+    bne stream_wait
+    b audio_complete
+ .else
     ldr r6, =100000
 4:  movs r0, #0
     mov r1, r7
@@ -61,6 +125,7 @@
     bne audio_failed
     subs r6, #1
     bne 4b
+ .endif
 audio_failed:
     movs r4, #1
     b audio_shutdown
@@ -82,6 +147,7 @@ audio_shutdown:
     b fault
 6:  cmp r4, #0
     bne fault
+ .ifndef STREAM
     @ Revalidate the RX lease. Refuse to inspect memory still owned by DMA.
     movs r0, #0
     mov r1, r7
@@ -98,5 +164,6 @@ audio_shutdown:
     bne fault
     subs r5, #1
     bne 7b
+ .endif
     bl pin13_high
     b fault

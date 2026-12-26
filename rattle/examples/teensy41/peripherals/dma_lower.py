@@ -1,8 +1,107 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Specialize only these four exact pure decision trees, after ordinary MIR validation."""
+"""Specialize only these exact pure decision trees, after ordinary MIR validation."""
 
 # Expressions use argument letters. Absent/mismatched shapes keep the generic emitter.
 TREES = {
+    "dma_permit": (
+        4,
+        (
+            "if",
+            ("==", "a", 0),
+            0,
+            ("if", ("!=", "a", "b"), 0, ("if", (">", "c", 31), 0, ("if", ("!=", "c", "d"), 0, 1))),
+        ),
+        [
+            "cbz r0, 1f",
+            "cmp r0, r1",
+            "bne 1f",
+            "cmp r2, r3",
+            "bne 1f",
+            "cmp r2, #32",
+            "sbc r0, r0, r0",
+            "rsbs r0, r0, #0",
+            "bx lr",
+            "1: movs r0, #0",
+            "bx lr",
+        ],
+    ),
+    "dma_cache_ok": (
+        3,
+        (
+            "if",
+            ("!=", ("&", "b", 192), 192),
+            0,
+            (
+                "if",
+                ("==", ("&", "a", 65536), 0),
+                1,
+                ("if", ("==", ("&", "c", 983040), 196608), 2, 0),
+            ),
+        ),
+        [
+            "and r1, #192",
+            "cmp r1, #192",
+            "bne 1f",
+            "lsls r0, #15",
+            "bpl 2f",
+            "ubfx r2, r2, #16, #4",
+            "cmp r2, #3",
+            "bne 1f",
+            "movs r0, #2",
+            "bx lr",
+            "1: movs r0, #0",
+            "bx lr",
+            "2: movs r0, #1",
+            "bx lr",
+        ],
+    ),
+    "dma_bank": (
+        4,
+        (
+            "if",
+            ("!=", ("&", "c", "d"), 0),
+            0,
+            (
+                "if",
+                ("!=", ("&", "b", 184), 8),
+                0,
+                (
+                    "if",
+                    ("==", "a", 1),
+                    ("if", ("==", ("&", "b", 7936), 256), 1, 0),
+                    ("if", ("==", "a", 2), ("if", ("==", ("&", "b", 7936), 0), 2, 0), 0),
+                ),
+            ),
+        ),
+        [
+            "tst r2, r3",
+            "bne 1f",
+            "movw r2, #8120",
+            "ands r1, r2",
+            "cmp r0, #1",
+            "beq 2f",
+            "cmp r0, #2",
+            "bne 1f",
+            "cmp r1, #8",
+            "beq 3f",
+            "1: movs r0, #0",
+            "bx lr",
+            "2: cmp r1, #264",
+            "bne 1b",
+            "3: bx lr",
+        ],
+    ),
+    "dma_trigger": (
+        1,
+        ("if", (">", "a", 3), 0, 3758096384),
+        ["cmp r0, #4", "sbc r0, r0, r0", "lsls r0, #29", "bx lr"],
+    ),
+    "dma_hits": (3, ("&", ("&", "a", "b"), "c"), ["ands r0, r1", "ands r0, r2", "bx lr"]),
+    "dma_releasable": (
+        2,
+        ("if", ("!=", "a", 0), 0, ("if", ("!=", "b", 0), 0, 1)),
+        ["orrs r0, r1", "rsbs r1, r0, #0", "adcs r0, r1", "bx lr"],
+    ),
     "dma_result": (
         3,
         ("if", ("!=", ("&", "b", "c"), 0), 3, ("if", ("==", ("&", "a", 193), 128), 2, 1)),

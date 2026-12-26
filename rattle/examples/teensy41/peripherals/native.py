@@ -265,7 +265,8 @@ MANAGER_API = dict(gpio_claim=3, gpio_release=2, gpio_get=2, gpio_put=3,
                 gpio_listen=4, gpio_unlisten=2, gpio_events=2,
                    resource_claim=1, resource_valid=2, resource_release=2,
                    dma_start=4, dma_poll=3, dma_stop=3, dma_buffer=4,
-                   dma_listen=4, dma_unlisten=3, dma_events=3)
+                   dma_listen=4, dma_unlisten=3, dma_events=3,
+                   dma_stream=3, dma_take=3, dma_submit=4)
 
 
 def build(path, source, permissions, base, fold_gpio=True, client=False, fold_dma=False):

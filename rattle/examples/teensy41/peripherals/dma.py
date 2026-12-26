@@ -3,6 +3,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+
 from catalog import gates
 from native import require
 
@@ -16,6 +17,18 @@ FIFO = {
     "spi_tx": (80, "LPSPI4", "lpspi4_tdr", 0, 4, False),
     "spi_rx": (79, "LPSPI4", "lpspi4_rdr", 0, 4, True),
 }
+# Request gates are part of the same lease as the corresponding FIFO.
+# The SAI client enables and disables both directions with its clocks.
+REQUESTS = {
+    "adc": ("adc1_gc", "DMAEN", 1),
+    "uart_tx": ("lpuart6_baud", "TDMAE", 23),
+    "uart_rx": ("lpuart6_baud", "RDMAE", 21),
+    "spi_tx": ("lpspi4_der", "TDDE", 0),
+    "spi_rx": ("lpspi4_der", "RDDE", 1),
+    "sai_tx": ("sai1_tcsr", "FRDE", 0),
+    "sai_rx": ("sai1_rcsr", "FRDE", 0),
+}
+
 BASE, TCD, MUX = 0x400E8000, 0x400E9000, 0x400EC000
 ARENA = 0x20250000
 FIELDS = [
@@ -51,7 +64,23 @@ def check_map(regs):
         gates(regs)["dma"] == ["ccm_ccgr5", 192] and regs["ccm_ccgr5"]["address"] == 0x400FC07C,
         "DMA clock",
     )
-    return 12 + 32 * (len(FIELDS) + 1)
+    for i, cmd in enumerate(("ceei", "seei")):
+        check("dma0_" + cmd, BASE + 24 + i, 8)
+    check("pit_mcr", 0x40084000, 32)
+    for i in range(4):
+        for off, field in ((0, "ldval"), (8, "tctrl"), (12, "tflg")):
+            check(f"pit_timer_{i}_{field}", 0x40084100 + i * 16 + off, 32)
+    require(gates(regs)["pit"] == ["ccm_ccgr1", 12288], "PIT clock")
+    for kind, (reg, field, bit) in REQUESTS.items():
+        r = regs[reg]
+        require(
+            r["block"] == FIFO[kind][1]
+            and r["bits"] == 32
+            and r["access"] == "read-write"
+            and tuple(r["fields"][field][:3]) == (bit, 1, "read-write"),
+            reg,
+        )
+    return 27 + len({v[0] for v in REQUESTS.values()}) + 32 * (len(FIELDS) + 1)
 
 
 def plans(name, profile, board):
@@ -64,6 +93,11 @@ def plans(name, profile, board):
         profile("adc", ("ADC1",), ("adc1",), dma=(31,), requests=("adc",)),
         replace(uart, dma=(14, 15), requests=("uart_tx", "uart_rx")),
         replace(spi, dma=(16, 17), requests=("spi_tx", "spi_rx")),
+        profile("pair", (), dma=(2, 3), requests=("link", "target")),
+        *(
+            profile("pit" + str(n), ("PIT",), ("pit",), dma=(n,), requests=("pit",))
+            for n in range(4)
+        ),
     ]
 
 
@@ -71,8 +105,12 @@ def descriptor(regs, channel, kind):
     # Fixed memory buffers are per physical channel, not per client.
     src = ARENA + 1024 * channel
     dst = src + 512
-    if kind == "copy":
-        return [channel, 0, src, dst, 4, 0x202, 0, 0, 4, 1, 0, 8]
+    if kind in ("copy", "link", "target", "pit"):
+        mode = ("copy", "pit", "link", "target").index(kind)
+        if mode == 1:
+            require(channel < 4, "PIT trigger")
+            return [channel, 0, src, dst, 4, 0x202, 4, 0, 4, 128, 0, 8, mode]
+        return [channel, 0, src, dst, 4, 0x202, 0, 0, 4, 1, 0, 0x328 if mode == 2 else 8, mode]
     source, block, fifo, lane, beat, rx = FIFO[kind]
     reg = regs[fifo]
     require(
@@ -101,6 +139,7 @@ def descriptor(regs, channel, kind):
         512 // beat,
         0,
         0 if circular else 8,
+        0,
     ]
 
 
@@ -118,16 +157,31 @@ def engine(regs, profiles, irq):
     for p in profiles:
         require(len(p.requests) == len(p.dma) and p.dma, p.name)
         lines.append(".word dma_" + p.name + "_entries")
+    bindings = {}
     for p in profiles:
+        if set(p.requests) & {"link", "target"}:
+            require(p.dma == (2, 3) and p.requests == ("link", "target"), "linked pair")
+        if "pit" in p.requests:
+            require("PIT" in p.blocks and "pit" in p.clocks, "timer ownership")
         lines.append("dma_" + p.name + "_entries:")
         for n, kind in zip(p.dma, p.requests):
-            lines.append(".word " + ", ".join(map(str, descriptor(regs, n, kind))))
+            fields = descriptor(regs, n, kind)
+            if kind in REQUESTS:
+                reg, _, bit = REQUESTS[kind]
+                clock = FIFO[kind][1].lower()
+                require(clock in p.clocks, "request gate")
+                ccgr, mask = gates(regs)[clock]
+                fields[-1] = "gate_" + kind
+                bindings[kind] = (regs[reg]["address"], 1 << bit, regs[ccgr]["address"], mask)
+            lines.append(".word " + ", ".join(map(str, fields)))
         lines.append(".word 255")
+    for kind, binding in bindings.items():
+        lines.append("gate_" + kind + ": .word " + ", ".join(map(str, binding)))
     if irq:
         require(
-            not any(set(p.irq) & set(range(16)) or "NVIC" in p.blocks for p in profiles),
+            not any(set(p.irq) & set(range(17)) or "NVIC" in p.blocks for p in profiles),
             "DMA vectors reserved",
         )
         lines.append(".equ DMA_IRQ, 1")
-    code = "\n".join(lines) + "\n" + Path("dma.s").read_text()
-    return code + Path("dma_irq.s").read_text() if irq else code
+    code = "\n".join(lines) + "\n" + Path("dma.s").read_text() + Path("dma_stream.s").read_text()
+    return code + Path("dma_irq.s").read_text() + Path("dma_extra.s").read_text() if irq else code

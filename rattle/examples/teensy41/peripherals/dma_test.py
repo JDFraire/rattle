@@ -4,22 +4,42 @@
 import hashlib
 import json
 import struct
-from test import blink, require, OUT, ELFFile, Uc, UC_ARCH_ARM, UC_MODE_MCLASS, UC_MODE_THUMB
-from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_PROT_READ, UC_PROT_EXEC
+
+from unicorn import (
+    UC_HOOK_MEM_READ,
+    UC_HOOK_MEM_WRITE,
+    UC_MEM_WRITE,
+    UC_PROT_EXEC,
+    UC_PROT_READ,
+)
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
     UC_ARM_REG_PC,
     UC_ARM_REG_PRIMASK,
-    UC_ARM_REG_SP,
     UC_ARM_REG_R0,
     UC_ARM_REG_R1,
     UC_ARM_REG_R2,
     UC_ARM_REG_R3,
+    UC_ARM_REG_SP,
     UC_CPU_ARM_CORTEX_M7,
 )
+
+from test import (
+    OUT,
+    UC_ARCH_ARM,
+    UC_MODE_MCLASS,
+    UC_MODE_THUMB,
+    ELFFile,
+    Uc,
+    blink,
+    require,
+)
+
+# isort: split
+# Import native-dependent generators after the local test module.
 from catalog import catalog
-from resources import Profile, inventory, overlaps
 from dma import check_map
+from resources import Profile, inventory, overlaps
 
 FLASH, RAM, END = 0x60000000, 0x2027F000, 0x20280000
 BASE, TCD, MUX, BUF = 0x400E8000, 0x400E9000, 0x400EC000, 0x20250000
@@ -39,7 +59,10 @@ def write(u, address, value, size=4):
 def command(u, address, size, n):
     require(size == 1 and n < 32, ("invalid command", address, n))
     bit = 1 << n
-    if address == BASE + 27:
+    if address in (BASE + 24, BASE + 25):
+        eei = BASE + 20
+        write(u, eei, read(u, eei) | bit if address == BASE + 25 else read(u, eei) & ~bit)
+    elif address == BASE + 27:
         write(u, ERQ, read(u, ERQ) | bit)
     elif address == BASE + 28:
         csr = TCD + 32 * n + 28
@@ -52,14 +75,16 @@ def command(u, address, size, n):
 
 
 class Device:
-    def __init__(self, immediate=False):
-        with (OUT / "dma.elf").open("rb") as f:
+    def __init__(self, immediate=False, image_name="dma"):
+        with (OUT / (image_name + ".elf")).open("rb") as f:
             e = ELFFile(f)
             self.entry = e["e_entry"]
-            self.sym = {s.name: s["st_value"] for s in e.get_section_by_name(".symtab").iter_symbols()}
+            self.sym = {
+                s.name: s["st_value"] for s in e.get_section_by_name(".symtab").iter_symbols()
+            }
             image = e.get_section_by_name(".image").data()
             self.ram = e.get_section_by_name(".gpio_ram").data_size
-        raw = (OUT / "dma.hex").read_bytes()
+        raw = (OUT / (image_name + ".hex")).read_bytes()
         require(blink.parse_hex(raw, self.entry) == image, "HEX and ELF differ")
         self.digest = hashlib.sha256(raw).hexdigest()
         self.size = len(image)
@@ -67,7 +92,21 @@ class Device:
         u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
         u.mem_map(FLASH, (len(image) + 4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
         u.mem_write(FLASH, image)
-        for page in [BASE, TCD, MUX, 0x400FC000, 0xE000E000, RAM, 0x20260000]:
+        for page in [
+            BASE,
+            TCD,
+            MUX,
+            0x400FC000,
+            0xE000E000,
+            RAM,
+            0x20260000,
+            0x20258000,
+            0x40084000,
+            0x40384000,
+            0x400C4000,
+            0x40198000,
+            0x403A0000,
+        ]:
             u.mem_map(page, 4096)
         u.mem_map(BUF, 32768)
         self.low, self.writes, self.started = END, [], set()
@@ -149,7 +188,8 @@ def copies():
     for n, k in enumerate(keys):
         src = BUF + 1024 * n
         require(
-            op("dma_buffer", n, k, n, 0) == src and op("dma_buffer", n, k, n, 1) == src + 512, "arena"
+            op("dma_buffer", n, k, n, 0) == src and op("dma_buffer", n, k, n, 1) == src + 512,
+            "arena",
         )
         u.mem_write(src, bytes((n + i) & 255 for i in range(512)) + b"\xa5" * 512)
         require(op("dma_start", n, k, n, 4 * (n + 1), masked=n % 2) == 1, ("start", n))
@@ -188,6 +228,7 @@ def failures():
         (31, 0, 31, 4),
         (31, key + 1, 31, 4),
         (36, key, 31, 4),
+        (41, key, 31, 4),
     ]:
         require(not op("dma_start", *args) and not d.writes, args)
     bit = 1 << 31
@@ -220,16 +261,19 @@ def failures():
     write(u, INT, bit | 4)
     require(op("dma_poll", 31, key, 31) == 3, "channel error")
     require(
-        op("dma_stop", 31, key, 31) == 3 and read(u, ERR) == 2 and read(u, INT) == 4, "selective clear"
+        op("dma_stop", 31, key, 31) == 3 and read(u, ERR) == 2 and read(u, INT) == 4,
+        "selective clear",
     )
     require(op("resource_release", 31, key), "release")
     new = op("resource_claim", 31)
     require(
-        new != key and not op("dma_start", 31, key, 31, 4) and op("dma_start", 31, new, 31, 4), "ABA"
+        new != key and not op("dma_start", 31, key, 31, 4) and op("dma_start", 31, new, 31, 4),
+        "ABA",
     )
     d.transfer(31)
     require(
-        op("dma_poll", 31, new, 31) == 2 and op("dma_stop", 31, new, 31) == 1, "ignore unrelated error"
+        op("dma_poll", 31, new, 31) == 2 and op("dma_stop", 31, new, 31) == 1,
+        "ignore unrelated error",
     )
 
 
@@ -307,12 +351,15 @@ def interrupts():
             require(not op("dma_listen", a, ka, a, 128) and status[i] == bit, "foreign vector")
             status[i] = 0
         require(not op("dma_listen", a, ka, a, 129), "invalid priority")
-        require(op("dma_listen", a, ka, a, 128) and status[0] == bit, "first")
-        require(not op("dma_listen", b, kb, b, 144) and read(u, ipr + vector, 1) == 128, "incompatible")
+        require(op("dma_listen", a, ka, a, 128) and status[0] == bit | 65536, "first")
+        require(
+            not op("dma_listen", b, kb, b, 144) and read(u, ipr + vector, 1) == 128, "incompatible"
+        )
         require(op("dma_listen", b, kb, b, 128, masked=1), "second")
         for n, key in [(a, ka), (b, kb)]:
             require(
-                op("dma_start", n, key, n, 4) == 1 and not op("dma_unlisten", n, key, n), "in flight"
+                op("dma_start", n, key, n, 4) == 1 and not op("dma_unlisten", n, key, n),
+                "in flight",
             )
             require(read(u, TCD + 32 * n + 28, 2) == 11, "INTMAJOR missing")
             d.transfer(n)
@@ -340,7 +387,7 @@ def interrupts():
         require(
             op("dma_unlisten", n, key, n)
             and op("resource_release", n, key)
-            and status[0] == bit
+            and status[0] == bit | 65536
             and read(u, ipr + vector, 1) == 128,
             "premature disable",
         )
@@ -371,12 +418,17 @@ def failed_readback():
     require(op("dma_start", 32, k, 0, 512) == 4 and not op("resource_release", 32, k), "failed mux")
     u.hook_del(hook)
     require(op("dma_stop", 32, k, 0) == 1 and op("dma_start", 32, k, 0, 512) == 1, "retry")
+    saved = read(u, GATE)
     write(u, GATE, 0)
     require(
         not op("dma_stop", 32, k, 0) and not d.writes and not op("resource_release", 32, k),
         "lost clock",
     )
     write(u, GATE, 192)
+    require(
+        op("dma_stop", 32, k, 0) == 4 and not op("resource_release", 32, k), "missing SAI clock"
+    )
+    write(u, GATE, saved)
     require(op("dma_stop", 32, k, 0) == 1 and op("resource_release", 32, k), "clock recovered")
 
 
@@ -396,7 +448,9 @@ if __name__ == "__main__":
     stop = d.sym["dma_pass"] & ~1
     d.u.emu_start(d.entry, stop, count=30000)
     require(
-        d.u.reg_read(UC_ARM_REG_PC) == stop and not read(d.u, d.sym["owners"]) and not read(d.u, GATE),
+        d.u.reg_read(UC_ARM_REG_PC) == stop
+        and not read(d.u, d.sym["owners"])
+        and not read(d.u, GATE),
         "copy diagnostic",
     )
     failures()

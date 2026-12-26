@@ -1,0 +1,19 @@
+{
+  "cached_image_bytes": 13856,
+  "cached_copies": 4096,
+  "stream_handoffs": 896,
+  "stream_routes": 7,
+  "bank_bytes": 256,
+  "pit_channels": 4,
+  "major_link": [
+    2,
+    3
+  ],
+  "error_vector": 16,
+  "stream_images": {
+    "44100": 13072,
+    "48000": 13072
+  },
+  "frames_per_success": 2048,
+  "physical_validation": false
+}

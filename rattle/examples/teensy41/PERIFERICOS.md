@@ -64,7 +64,7 @@ El diagnóstico ENET utiliza el PHY de la versión con Ethernet y requiere el co
 
 | ID | Bloques NXP | Estado | Evidencia o alcance | Próxima prueba |
 |---|---|---|---|---|
-| SYS01 | DMA0, DMAMUX | Prototipo | [32 canales, siete rutas, cierre e IRQ compartidas](peripherals/DMA.md). [Resultados](results/dma.json) | T07. Validar transferencias en placa, caché activa, doble buffer e IRQ de error |
+| SYS01 | DMA0, DMAMUX | Prototipo | [32 canales, siete rutas, doble buffer, caché, enlace, PIT e IRQ](peripherals/DMA.md). [Resultados](results/dma_stream.json) | T07. Validar transferencias en placa, caché activa, doble buffer e IRQ de error |
 | SYS02 | CCM, CCM_ANALOG, XTALOSC24M | Parcial | Compuertas, GPT1 y perfiles de PLL para audio y red | Medir frecuencias, rechazo de perfiles incompatibles y pérdida de bloqueo |
 | SYS03 | NVIC, SystemControl, CM7_MCM | Parcial | [Arranque y vectores](baremetal/board.s). El [gestor de GPIO](peripherals/GPIO_COMPARTIDO.md) arbitra nueve vectores y conserva prioridades | T06. Añadir SysTick, PendSV, prioridades, excepciones, HardFault y diagnóstico |
 | SYS04 | MPU, FLEXRAM | Registros | Protección y partición de memoria | Probar límites ITCM/DTCM/OCRAM, protección de pila y cachés de datos e instrucciones |

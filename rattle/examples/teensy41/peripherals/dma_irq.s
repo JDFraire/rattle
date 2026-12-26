@@ -9,6 +9,8 @@ dma_listeners: .space PROFILE_COUNT*4
 dma_enabled:   .space 4
 dma_pending:   .space 4
 dma_priority:  .space 16
+dma_latched:   .space 4
+dma_err_prio:  .space 4
 .text
 .global dma_listen, dma_unlisten, dma_events
 .thumb_func
@@ -67,7 +69,30 @@ dma_manage_irq:
     ldr r3, [r3, #36]
     tst r3, r5
     bne dma_denied
+    cmp r1, #0
+    bne 2f
+    @ First subscriber also acquires the shared error vector.
+    ldr r2, =EDMA
+    ldr r3, [r2, #20]
+    cmp r3, #0
+    bne dma_denied
+    ldr r2, =DMA_ISER
+    ldr r3, [r2]
+    tst r3, #65536
+    bne dma_denied
+    ldr r3, [r2, #256]
+    tst r3, #65536
+    bne dma_denied
     ldr r2, =DMA_IPR
+    ldrb r3, [r2, #16]
+    ldr r12, =dma_err_prio
+    strb r3, [r12]
+    movs r3, #128
+    strb r3, [r2, #16]
+    ldr r2, =DMA_ISER
+    mov r3, #65536
+    str r3, [r2]
+2:  ldr r2, =DMA_IPR
     ldrb r3, [r2, r8]
     strb r10, [r2, r8]
     ldr r2, =dma_priority
@@ -107,6 +132,20 @@ dma_detach:
     ldrb r1, [r0, r8]
     ldr r0, =DMA_IPR
     strb r1, [r0, r8]
+    ldr r0, =dma_enabled
+    ldr r1, [r0]
+    cmp r1, #0
+    bne dma_ok
+    ldr r0, =DMA_ISER
+    mov r1, #65536
+    str r1, [r0, #128]
+    dsb
+    isb
+    str r1, [r0, #384]
+    ldr r0, =dma_err_prio
+    ldrb r1, [r0]
+    ldr r0, =DMA_IPR
+    strb r1, [r0, #16]
     b dma_ok
 
 dma_consume:
@@ -152,6 +191,41 @@ dma_dispatch:
 1:  rbit r1, r0
     clz r1, r1
     strb r1, [r5, #31]
+    subs r1, r0, #1
+    ands r0, r1
+    bne 1b
+2:  dsb
+    sev
+    msr primask, r4
+    pop {r4-r6, pc}
+.ltorg
+
+@ The error flag survives IRQ acknowledgement and is consumed only by
+@ dma_stop. Disable only faulting EEI bits so the vector cannot livelock.
+.global dma_error_irq
+.thumb_func
+dma_error_irq:
+    push {r4-r6, lr}
+    mrs r4, primask
+    cpsid i
+    ldr r5, =EDMA
+    ldr r0, [r5, #44]
+    ldr r1, =dma_enabled
+    ldr r1, [r1]
+    ldr r2, [r5, #20]
+    bl dma_hits
+    cbz r0, 2f
+    ldr r1, =dma_latched
+    ldr r2, [r1]
+    orrs r2, r0
+    str r2, [r1]
+    ldr r1, =dma_pending
+    ldr r2, [r1]
+    orrs r2, r0
+    str r2, [r1]
+1:  rbit r1, r0
+    clz r1, r1
+    strb r1, [r5, #24]
     subs r1, r0, #1
     ands r0, r1
     bne 1b

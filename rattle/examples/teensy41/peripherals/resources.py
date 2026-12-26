@@ -95,7 +95,7 @@ def inventory(regs, blocks, routes, profiles, shared=False):
             from dma import FIFO
             require(len(p.requests) == len(p.dma), 'missing DMA binding')
             for request in p.requests:
-                if request == 'copy':
+                if request in ('copy', 'link', 'target', 'pit'):
                     continue
                 require(request in FIFO and FIFO[request][1] in p.blocks, 'wrong DMA peripheral')
                 key = 'source:'+str(FIFO[request][0])
