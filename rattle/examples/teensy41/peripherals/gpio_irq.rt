@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+// Static, exclusive ownership of pins 2 and 13. NVIC remains masked here.
+pub unsafe fn gpio_start() -> u32 {
+    unsafe {
+        if pin13_open(3) == 0 { 0 }
+        else if pin2_open(1) == 0 {
+            pin13_close();
+            0
+        } else if pin2_arm(4) == 0 {
+            pin2_close();
+            pin13_close();
+            0
+        } else { 1 }
+    }
+}
+
+pub unsafe fn gpio_service() {
+    unsafe {
+        if pin2_take() == 1 { pin13_toggle_raw(); }
+    }
+}

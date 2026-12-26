@@ -20,9 +20,9 @@ def accessors(regs):
                         ('store'+str(bits), addr))
 
 
-def compile_unit(dst, selected, extra, bus):
+def compile_unit(dst, selected, extra, bus, fold_gpio=True):
     source = '\n'.join(src for src, _ in selected.values())+'\n'+extra
-    build(dst, Path('policy.rt').read_text()+'\n'+source, {perm for _, perm in selected.values()}, bus)
+    build(dst, Path('policy.rt').read_text()+'\n'+source, {perm for _, perm in selected.values()}, bus, fold_gpio)
 
 
 def samples(regs):
@@ -40,7 +40,7 @@ def samples(regs):
     return fields
 
 
-def driver(dst, text, entries, bus, clocks=None, fields=None, requested=()):
+def driver(dst, text, entries, bus, clocks=None, fields=None, requested=(), fold_gpio=True):
     for key in sorted(set(requested) | set(re.findall(r'\bsample_[a-z0-9_]+(?=\s*\()', text))):
         reg, mask = fields[key]
         text += f"""
@@ -58,7 +58,7 @@ pub unsafe fn enable_{key}() {{
 """
     names = set(re.findall(r'\b(?:read|write)_[a-z0-9_]+(?=\s*\()', text))
     selected = {name: entries[name] for name in sorted(names)}
-    compile_unit(dst, selected, text, bus)
+    compile_unit(dst, selected, text, bus, fold_gpio)
 
 
 def route_driver(route, selectors):
@@ -119,12 +119,42 @@ def gpio(routes, pin, shared=False):
     return reserve(routes, [f'{pin}:{matches[0][2]}'], shared)[0]
 
 
+def gpio_driver(route, fast, clocks):
+    pin, pad, signal, _, mode, daisy, *_ = route
+    group, bit = map(int, re.fullmatch('GPIO([1-4])_IO([0-9]+)', signal).groups())
+    if not 0 <= bit < 32 or int(mode, 0) != 5 or int(daisy, 0):
+        raise ValueError(route)
+    bank = f'gpio{group + (5 if fast else 0)}'
+    check, enable = '1', ''
+    if not fast:
+        reg, gate = clocks[bank]
+        check = f'if (read_{reg}() & {gate}) == {gate} {{ 1 }} else {{ 0 }}'
+        enable = f'enable_{bank}();'
+    mask = 1 << bit
+    shift = (bit % 16) * 2
+    values = dict(pin=f'pin{pin}', bank=bank, gpr=f'iomuxc_gpr_gpr{25+group}',
+                  pad='iomuxc_sw_pad_ctl_pad_gpio_'+pad.lower(),
+                  mux='iomuxc_sw_mux_ctl_pad_gpio_'+pad.lower(),
+                  mask=mask, keep=0xffffffff ^ mask, select=mask if fast else 0,
+                  icr=f'{bank}_icr{1+bit//16}', retain=0xffffffff ^ (3 << shift),
+                  rise=2 << shift, level=1 << shift, gate_on=enable, gate_check=check)
+    template = Path('gpio_pin.rt.in').read_text()
+    return re.sub(r'@(\w+)@', lambda m: str(values[m[1]]), template)
+
+
+def assign(routes, pins, normal, fast, other, shared=False):
+    requested = [gpio(routes, n, shared) for n in pins + normal + fast]
+    return reserve(routes, [f'{r[0]}:{r[2]}' for r in requested] + other, shared)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['all','driver','plan'])
     parser.add_argument('args', nargs='*')
-    parser.add_argument('--name', choices=['custom','blink_io','uart','enet','frames','i2s'], default='custom')
+    parser.add_argument('--name', choices=['custom','blink_io','uart','enet','frames','i2s','gpio','gpio_fast'], default='custom')
     parser.add_argument('--pin', type=int, action='append', default=[])
+    parser.add_argument('--gpio', type=int, action='append', default=[])
+    parser.add_argument('--fast-gpio', type=int, action='append', default=[])
     parser.add_argument('--route', action='append', default=[])
     parser.add_argument('--shared', action='store_true')
     args = parser.parse_args()
@@ -145,11 +175,16 @@ if __name__ == '__main__':
     if args.action == 'driver':
         path, = args.args
         text = Path(path).read_text()
-        pins = [gpio(routes, pin, args.shared) for pin in args.pin]
-        assigned = reserve(routes, [f'{p[0]}:{p[2]}' for p in pins]+args.route, args.shared)
-        for route in pins:
+        assigned = assign(routes, args.pin, args.gpio, args.fast_gpio, args.route, args.shared)
+        simple = len(args.pin)
+        extended = simple + len(args.gpio) + len(args.fast_gpio)
+        for route in assigned[:simple]:
             text += pin_driver(route)
-        for route in assigned[len(pins):]:
+        if extended > simple:
+            text += Path('gpio_policy.rt').read_text()
+        for route in assigned[simple:extended]:
+            text += gpio_driver(route, route[0] in args.fast_gpio, clocks)
+        for route in assigned[extended:]:
             text += route_driver(route, selectors)[1]
         driver(OUT/args.name, text, entries, bus, clocks, fields)
     else:

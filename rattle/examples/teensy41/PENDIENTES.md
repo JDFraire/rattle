@@ -6,6 +6,8 @@
 
 **Línea base del 26 de diciembre de 2026** — Revisión [9fc02c6](https://github.com/JDFraire/rattle/commit/9fc02c6a6f06c916a37964025a9eb058edc0c5bd). Hay cinco imágenes de diagnóstico. Ningún controlador ha completado los doce criterios de cierre. Todas las pruebas físicas figuran pendientes en la [matriz generada](results/coverage.csv).
 
+**Avance de GPIO** — [Ficha IO01 e IO02A](peripherals/GPIO.md). Dos imágenes adicionales para interrupciones, siete modos de pin y cinco disparadores en 55 rutas normales y 55 rápidas. Las cifras de la línea base corresponden a la revisión anterior.
+
 ## Qué hacer primero
 
 | ID | Pendiente | Evidencia que permite avanzar |
@@ -40,6 +42,8 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 - [ ] H03. Completar cada fila de la auditoría con su API, contratos, inicialización, operación, errores y cierre. Separar las instancias con avances diferentes.
 - [ ] H04. Documentar recursos dedicados, funciones internas, pines compartidos, variantes de placa y accesorios. Justificar cualquier exclusión con referencia al esquema o manual.
 - [ ] H05. Verificar convivencia entre I²S, Ethernet y SDIO bajo carga. Medir pérdidas, latencia, uso de RAM, conflictos de DMA, reloj y caché.
+- [x] G01. Probar apertura, operación, errores, interrupciones y cierre de GPIO en [emulación](results/gpio.json). Contrastar las rutas y el [costo del toggle](results/gpio_compare.json) con Teensyduino.
+- [ ] G02. Arbitrar las IRQ compartidas y relojes entre usuarios. Validar ambos bancos, modos eléctricos y latencia en la placa según la [ficha GPIO](peripherals/GPIO.md).
 
 ### v0.3 · Garantías de hardware y concurrencia
 

@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -38,6 +38,7 @@ test: all index
 	python3 pac.py all
 	python3 test.py
 	python3 audio_test.py
+	python3 gpio_test.py
 clean:
 	rm -rf out
 
@@ -67,6 +68,7 @@ verify: prove test
 	cmp out/coverage.csv ../results/coverage.csv
 	cmp out/test.json ../results/peripherals.json
 	cmp out/audio.json ../results/audio.json
+	cmp out/gpio.json ../results/gpio.json
 
 out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
 	cat audio_policy.rt i2s.rt > out/audio.rt
@@ -75,3 +77,25 @@ out/i2s%.elf: i2s.s out/i2s.o $(CORE)/board.s $(CORE)/flash.ld
 	$(CROSS)as $(ASFLAGS) --defsym RATTLE_I2S=1 --defsym RATE=$* -o out/i2s$*_boot.o $(CORE)/board.s
 	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/i2s$*.map -o $@ out/i2s$*_boot.o out/i2s.o
 .PRECIOUS: out/i2s%.elf
+
+GPIO_GEN := gpio_irq.rt gpio_pin.rt.in gpio_policy.rt $(GEN)
+out/gpio.o: $(GPIO_GEN) | out/index
+	python3 pac.py driver gpio_irq.rt --name gpio --gpio 2 --gpio 13
+out/gpio_fast.o: $(GPIO_GEN) | out/index
+	python3 pac.py driver gpio_irq.rt --name gpio_fast --fast-gpio 2 --fast-gpio 13
+out/gpio.elf: IRQ := 86
+out/gpio_fast.elf: IRQ := 157
+out/gpio.elf out/gpio_fast.elf: out/%.elf: out/%.o gpio_irq.s $(CORE)/board.s $(CORE)/flash.ld
+	$(CROSS)as $(ASFLAGS) --defsym GPIO_IRQ=$(IRQ) -o out/$*_boot.o $(CORE)/board.s
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/$*.map -o $@ out/$*_boot.o $<
+
+.PHONY: gpio-test
+gpio-test: out/gpio.hex out/gpio_fast.hex
+	python3 gpio_test.py
+
+# Optional reference. The firmware and its tests never link against this object.
+SDK ?= $(abspath ../.sdk)
+.PHONY: gpio-compare
+gpio-compare: out/gpio_fast.o
+	$(SDK)/tools/arm/bin/arm-none-eabi-g++ -O2 -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu++17 -fno-exceptions -fno-rtti -D__IMXRT1062__ -DARDUINO_TEENSY41 -DTEENSYDUINO=160 -DARDUINO=10819 -DF_CPU=600000000 -DUSB_SERIAL -DLAYOUT_US_ENGLISH -I$(SDK)/avr/cores/teensy4 -c gpio_control.cpp -o out/gpio_control.o
+	python3 gpio_compare.py $(SDK)/avr/cores/teensy4/core_pins.h

@@ -192,7 +192,68 @@ def function(name, parsed, functions, permissions, exporting):
     return code
 
 
-def build(path, source, permissions, base):
+def constant_store(parsed, functions, permissions):
+    """Fold only a closed, straight-line path ending in one known 32-bit store.
+
+    The ordinary emitter still validates *every* function and branch. Interpret
+    the actual scalar MIR, including transfer(), without assuming its result.
+    Give up on reads, multiple writes, recursion, or unsupported operations.
+    """
+    stores = []
+    budget = 64
+
+    class Skip(Exception):
+        pass
+
+    def evaluate(fn, args, depth):
+        if depth > 4:
+            raise Skip
+        locals_ = dict(enumerate(args))
+
+        def value(arg):
+            kind, n = arg
+            return locals_[n] if kind == 'local' else n
+
+        def visit(stmts):
+            nonlocal budget
+            for op, dst, *rest in stmts:
+                budget -= 1
+                if budget < 0:
+                    raise Skip
+                if op == 'call':
+                    target, callee = functions[rest[0]]
+                    inputs = [value(a) for a in rest[1]]
+                    if target == 'store32' and not stores and (target, inputs[0]) in permissions:
+                        stores.append(inputs)
+                        locals_[dst] = 0
+                    elif target in BUS:
+                        raise Skip
+                    else:
+                        locals_[dst] = evaluate(callee, inputs, depth+1)
+                elif op == 'bin' and rest[0] == 21:
+                    locals_[dst] = value(rest[1]) == value(rest[2])
+                elif op == 'bin' and rest[0] == 10:
+                    locals_[dst] = value(rest[1]) & value(rest[2])
+                elif op == 'copy':
+                    locals_[dst] = value(rest[0])
+                elif op == 'if':
+                    visit(rest[0] if value(dst) else rest[1])
+                else:
+                    raise Skip
+
+        visit(fn[3][:-1])
+        return value(fn[3][-1][1])
+
+    if parsed[:2] != ([], 'unit'):
+        return None
+    try:
+        evaluate(parsed, [], 0)
+    except Skip:
+        return None
+    return stores[0] if stores else None
+
+
+def build(path, source, permissions, base, fold_gpio=True):
     rt = path.with_suffix('.rt')
     rt.write_text(Path('bus.rt').read_text()+'\n'+source)
     items, tail = mir(rt, path.with_suffix('.rtm'))
@@ -205,7 +266,15 @@ def build(path, source, permissions, base):
     code = ['.syntax unified', '.thumb']
     for name, fn in funcs.values():
         if name not in BUS:
-            code.extend(function(name, fn, funcs, permissions, path.name == 'enet'))
+            body = function(name, fn, funcs, permissions, path.name == 'enet')
+            if fold_gpio and re.fullmatch(r'pin[0-9]+_toggle_raw', name):
+                store = constant_store(fn, funcs, permissions)
+                if store is not None:
+                    addr, mask = store
+                    body = [f'.section .text.{name},"ax"', f'.global {name}', '.thumb_func',
+                            name+':', f'ldr r0, ={addr}', f'ldr r1, ={mask}', 'str r1, [r0]',
+                            'dsb', 'bx lr', f'.size {name}, .-{name}', '.ltorg']
+            code.extend(body)
     asm = path.with_suffix('.s')
     asm.write_text('\n'.join(code)+'\n')
     subprocess.run([CROSS+'as', '-mcpu=cortex-m7', '-mthumb', '-o', path.with_suffix('.o'), asm],

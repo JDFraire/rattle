@@ -1,0 +1,15 @@
+{
+  "pins_matched": 55,
+  "before": {
+    "instructions": 57,
+    "max_stack_bytes": 168
+  },
+  "rattle": {
+    "instructions": 5,
+    "max_stack_bytes": 0
+  },
+  "teensyduino": {
+    "instructions": 5,
+    "max_stack_bytes": 0
+  }
+}

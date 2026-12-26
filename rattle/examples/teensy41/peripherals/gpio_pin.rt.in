@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+// Exclusive pad, bank pair and serialized RMW required. Caller owns NVIC.
+// Check clock gates before any device access. Shared clocks stay enabled.
+pub unsafe fn @pin@_clocked() -> u32 {
+    unsafe {
+        if (read_ccm_ccgr4() & 60) != 60 { 0 }
+        else { @gate_check@ }
+    }
+}
+
+pub unsafe fn @pin@_active() -> u32 {
+    unsafe {
+        if @pin@_clocked() == 0 { 0 }
+        else if (read_@gpr@() & @mask@) != @select@ { 0 }
+        else if read_@mux@() != 5 { 0 }
+        else if read_@pad@() == 0 { 0 }
+        else { 1 }
+    }
+}
+
+// Disable before changing direction. Never read/modify/write ISR.
+pub unsafe fn @pin@_disarm_raw() {
+    unsafe {
+        write_@bank@_imr(read_@bank@_imr() & @keep@);
+        write_@bank@_edge_sel(read_@bank@_edge_sel() & @keep@);
+        write_@icr@((read_@icr@() & @retain@) | @rise@);
+        write_@bank@_isr(@mask@);
+    }
+}
+
+// 0 floating, 1 pull-up, 2 pull-down, 3/4 push-pull, 5/6 open drain.
+pub unsafe fn @pin@_open(mode: u32) -> u32 {
+    unsafe {
+        let pad = gpio_pad(mode);
+        if pad == 0 { 0 }
+        else {
+            enable_iomuxc();
+            enable_iomuxcgpr();
+            @gate_on@
+            if @pin@_clocked() == 0 { 0 }
+            else {
+                @pin@_disarm_raw();
+                write_@bank@_gdir(read_@bank@_gdir() & @keep@);
+                write_@gpr@((read_@gpr@() & @keep@) | @select@);
+                write_@pad@(pad);
+                write_@mux@(5);
+                if mode >= 3 {
+                    if gpio_preload(mode) == 1 { write_@bank@_dr_set(@mask@); }
+                    else { write_@bank@_dr_clear(@mask@); }
+                    write_@bank@_gdir(read_@bank@_gdir() | @mask@);
+                }
+                1
+            }
+        }
+    }
+}
+
+// 0/1 from the pad, 2 if inactive. For inputs only.
+pub unsafe fn @pin@_read() -> u32 {
+    unsafe {
+        if @pin@_active() == 0 { 2 }
+        else if (read_@bank@_gdir() & @mask@) != 0 { 2 }
+        else { gpio_level(read_@bank@_psr(), @mask@) }
+    }
+}
+
+// Single alias write for callers that already hold an open output.
+pub unsafe fn @pin@_toggle_raw() {
+    unsafe { write_@bank@_dr_toggle(@mask@); }
+}
+
+pub unsafe fn @pin@_write(action: u32) -> u32 {
+    unsafe {
+        if action > 2 { 0 }
+        else if @pin@_active() == 0 { 0 }
+        else if (read_@bank@_gdir() & @mask@) == 0 { 0 }
+        else {
+            if action == 0 { write_@bank@_dr_clear(@mask@); }
+            else if action == 1 { write_@bank@_dr_set(@mask@); }
+            else { @pin@_toggle_raw(); }
+            1
+        }
+    }
+}
+
+// Trigger 0..3 follows ICR, 4 is either edge. Clear stale events before unmasking.
+pub unsafe fn @pin@_arm(trigger: u32) -> u32 {
+    unsafe {
+        if trigger > 4 { 0 }
+        else if @pin@_active() == 0 { 0 }
+        else if (read_@bank@_gdir() & @mask@) != 0 { 0 }
+        else {
+            write_@bank@_imr(read_@bank@_imr() & @keep@);
+            let cfg = gpio_trigger(trigger, @level@, @rise@);
+            write_@icr@((read_@icr@() & @retain@) | cfg);
+            let edge = read_@bank@_edge_sel() & @keep@;
+            if trigger == 4 { write_@bank@_edge_sel(edge | @mask@); }
+            else { write_@bank@_edge_sel(edge); }
+            write_@bank@_isr(@mask@);
+            write_@bank@_imr(read_@bank@_imr() | @mask@);
+            1
+        }
+    }
+}
+
+// A level source may immediately assert again until the external level changes.
+pub unsafe fn @pin@_take() -> u32 {
+    unsafe {
+        if @pin@_active() == 0 { 0 }
+        else {
+            let pending = gpio_pending(read_@bank@_isr(), read_@bank@_imr(), @mask@);
+            if pending == 0 { 0 }
+            else {
+                write_@bank@_isr(pending);
+                1
+            }
+        }
+    }
+}
+
+pub unsafe fn @pin@_disarm() -> u32 {
+    unsafe {
+        if @pin@_active() == 0 { 0 }
+        else {
+            @pin@_disarm_raw();
+            1
+        }
+    }
+}
+
+// Park as input, no pull, no drive. Reopening explicitly selects a bank.
+pub unsafe fn @pin@_close() -> u32 {
+    unsafe {
+        if @pin@_active() == 0 { 0 }
+        else {
+            @pin@_disarm_raw();
+            write_@bank@_gdir(read_@bank@_gdir() & @keep@);
+            write_@pad@(0);
+            write_@bank@_isr(@mask@);
+            1
+        }
+    }
+}

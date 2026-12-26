@@ -9,6 +9,7 @@ El primer nivel da acceso a los registros descritos por NXP para el i.MX RT1062.
 | Registros | 117 bloques, 6 473 registros y 12 057 funciones | Direcciones, lectura o escritura, anchos de 8, 16 y 32 bits en memoria emulada |
 | Relojes | 119 nombres de compuertas CCM | Escritura que conserva otros campos, sin modelar PLL o frecuencia |
 | Pines | 55 GPIO y 459 opciones digitales de multiplexado | Entrada, salida, lectura, nivel, mux, control eléctrico y selector de entrada emulados |
+| [GPIO con IRQ](GPIO.md) | 55 pines con banco normal o rápido, entrada, salida y drenador abierto | 110 rutas emuladas, dos HEX con interrupción en pin 2 y LED en pin 13 |
 | Blink | Pin 13, GPT1 a 1 kHz, cambio a los 500 ms | 20 009 consultas, 5 708 cambios con contador simulado |
 | UART | LPUART6, RX 0, TX 1, 115200 8N1 nominal | Inicialización, cuatro combinaciones de estado y eco de un byte en emulación |
 | I²S | SAI1, estéreo PCM16, eDMA, 44.1 y 48 kHz | Configuración y respuesta a bloques simulados |
@@ -50,12 +51,14 @@ python3 pac.py driver uart.rt --route 0:LPUART6_RX --route 1:LPUART6_TX
 
 Se generan las fuentes completas, MIR, ensamblador y objeto en `out/custom.*`. El objeto se enlaza con un arranque y un bucle que invoquen sus funciones. La opción `--pin 13` crea pin13_input, pin13_output, pin13_high, pin13_low y pin13_sample. La lectura devuelve una máscara, cero para bajo. Una ruta explícita como `--route 0:LPUART6_RX` crea route_0_lpuart6_rx(config, input_on). El primer argumento es el valor de control del pad. El segundo acepta 0 o 16 para SION. Habilita el reloj de IOMUXC antes de usarla. Las funciones enable_ seguidas por un nombre de clocks.json abren una compuerta de reloj. La fuente y los divisores se configuran aparte.
 
+Para la API ampliada utiliza `--gpio 2` o `--fast-gpio 2`. Consulta los [modos, contratos y ejemplos GPIO](GPIO.md).
+
 El planificador de pines rechaza asignaciones simultáneas al mismo pin, señal o selector de entrada. Por ejemplo, `python3 pac.py plan 13:GPIO2_IO03 13:LPSPI4_SCK` debe fallar. Los pines 42 a 47 comparten la tarjeta SD y 48 a 54 las huellas de memoria. Solo se admiten con `--shared` después de verificar que estén libres. La validación cubre recursos declarados en una misma invocación. El acceso directo a registros puede ignorar las reservas.
 
 ## Límites y pruebas en placa
 
 - El generador interpreta MIR real mediante Python y emite Thumb-2 con GNU Binutils. Solo acepta un subconjunto escalar con u32, unidad, comparaciones, operaciones de bits, bifurcaciones y llamadas cortas. Hay un máximo de 254 funciones contando diez políticas y seis intrínsecos por unidad. No hay backend ARM de propósito general. [bus.rt](bus.rt) declara los intrínsecos que el emisor convierte en cargas y escrituras seguidas de DSB. No hay enlace con C.
-- La emulación compara instrucciones y accesos con el catálogo y comprueba secuencias concretas. No modela efectos físicos, ROM, relojes, FIFOs ni DMA. Los contratos de la función pura Blink no prueban el acceso a memoria, el emisor ni los drivers. El código de arranque y el bucle conservan ensamblador. Las interrupciones están enmascaradas.
+- La emulación compara instrucciones y accesos con el catálogo y comprueba secuencias concretas. No modela efectos físicos, ROM, relojes, FIFOs ni DMA. Los contratos de la función pura Blink no prueban el acceso a memoria, el emisor ni los drivers. El código de arranque y el bucle conservan ensamblador. Las interrupciones están enmascaradas salvo en los dos [diagnósticos GPIO](GPIO.md), que habilitan un solo vector y modelan los efectos de ISR y alias de salida en sus pruebas.
 - Cada driver debe respetar bits reservados, registros de escritura única, limpieza por escritura de uno, efectos al leer, modos, arbitraje y orden de inicialización. No ejecutes una prueba exhaustiva de escrituras en hardware. El catálogo incluye fusibles, flash, alimentación y registros de sistema. Los objetos masivos solo se ejecutan sobre memoria simulada.
 - Para probar, usa una placa estándar desbloqueada, de laboratorio, y guarda antes su programa. Cargar un HEX con [Teensy Loader](https://www.pjrc.com/teensy/loader.html) reemplaza la aplicación. Para reprogramar usa Program. No hay USB Serial. Empieza por `out/blink.hex` sin periféricos. Mide el pin 13 a 1 Hz y verifica un segundo arranque al reconectar.
 - Para `out/uart.hex` usa un adaptador UART de lógica 3.3 V, TX del adaptador a 0, RX a 1 y tierra común. Usa alimentación por USB y deja VCC del adaptador sin conectar. Configura 115200 8N1 sin eco local. Prueba el retorno byte por byte. El ejemplo usa en exclusiva la raíz compartida de reloj UART, sin gestión de errores ni buffers. No lo combines con UARTs ya activas.

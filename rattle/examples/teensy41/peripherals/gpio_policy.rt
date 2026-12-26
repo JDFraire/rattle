@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// High hysteresis for inputs, slow slew and DSE=6 for outputs.
+// Zero is reserved for release. Invalid requests never select a live pad.
+#[total]
+pub fn gpio_pad(mode: u32) -> u32
+    ensures { mode ≡ 0 → result ≡ 65536 }
+    ensures { mode ≡ 1 → result ≡ 110592 }
+    ensures { mode ≡ 2 → result ≡ 77824 }
+    ensures { mode ≡ 3 → result ≡ 48 }
+    ensures { mode ≡ 4 → result ≡ 48 }
+    ensures { mode ≡ 5 → result ≡ 2096 }
+    ensures { mode ≡ 6 → result ≡ 2096 }
+    ensures { 6 < mode → result ≡ 0 }
+{
+    if mode == 0 { 0x10000 }
+    else if mode == 1 { 0x1b000 }
+    else if mode == 2 { 0x13000 }
+    else if mode <= 4 { 0x30 }
+    else if mode <= 6 { 0x830 }
+    else { 0 }
+}
+
+#[total]
+pub fn gpio_preload(mode: u32) -> u32
+    ensures { mode ≡ 4 → result ≡ 1 }
+    ensures { mode ≡ 6 → result ≡ 1 }
+    ensures { mode ≢ 4 → mode ≢ 6 → result ≡ 0 }
+{
+    if mode == 4 { 1 } else if mode == 6 { 1 } else { 0 }
+}
+
+// ICR fields are two bits. Both-edge detection overrides ICR via EDGE_SEL.
+#[total]
+pub fn gpio_trigger(trigger: u32, one: u32, two: u32) -> u32
+    ensures { trigger ≡ 0 → result ≡ 0 }
+    ensures { trigger ≡ 1 → result ≡ one }
+    ensures { trigger ≡ 2 → result ≡ two }
+    ensures { trigger ≡ 3 → result ≡ bit_or one two }
+    ensures { 3 < trigger → result ≡ 0 }
+{
+    if trigger == 1 { one }
+    else if trigger == 2 { two }
+    else if trigger == 3 { one | two }
+    else { 0 }
+}
+
+// Only enabled events belonging to this pin may be acknowledged (W1C).
+#[total]
+pub fn gpio_pending(status: u32, enabled: u32, mask: u32) -> u32
+    ensures { result ≡ bit_and (bit_and status enabled) mask }
+{
+    (status & enabled) & mask
+}
+
+#[total]
+pub fn gpio_level(word: u32, mask: u32) -> u32
+    ensures { bit_and word mask ≡ 0 → result ≡ 0 }
+    ensures { bit_and word mask ≢ 0 → result ≡ 1 }
+{
+    if (word & mask) == 0 { 0 } else { 1 }
+}

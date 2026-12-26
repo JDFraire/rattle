@@ -9,6 +9,7 @@ from prove import check
 
 source = Path('policy.rt').resolve()
 audio = Path("audio_policy.rt").resolve()
+gpio = Path('gpio_policy.rt').resolve()
 os.chdir('..')
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
@@ -19,3 +20,6 @@ with tempfile.TemporaryDirectory() as d:
     check(root, audio, False, 'I2S')
     mutant.write_text(audio.read_text().replace('48000 { 672 }','48000 { 673 }'))
     check(root, mutant, True, 'I2S clock')
+    check(root, gpio, False, 'GPIO')
+    mutant.write_text(gpio.read_text().replace('0x1b000', '0x13000'))
+    check(root, mutant, True, 'GPIO pull-up replaced with pull-down')

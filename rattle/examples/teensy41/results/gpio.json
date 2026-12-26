@@ -1,0 +1,30 @@
+{
+  "clock_failures_injected": 2,
+  "fast": {
+    "expected_toggles": 2,
+    "hex_sha256": "ee7b6625e97fc9d31b925fd9e6433e110a7cb0ebbc5a2e06ccefa0f68ead0d9c",
+    "image_bytes": 10080,
+    "injected_handler_calls": 4,
+    "irq": 157
+  },
+  "modes_per_profile": 7,
+  "normal": {
+    "expected_toggles": 2,
+    "hex_sha256": "90ddc3fed4f45502f1816d78e9577e15666870e2349982432906501e498cf0ab",
+    "image_bytes": 10400,
+    "injected_handler_calls": 4,
+    "irq": 86
+  },
+  "physical_validation": false,
+  "profiles": {
+    "gpio1": 20,
+    "gpio2": 13,
+    "gpio3": 9,
+    "gpio4": 13,
+    "gpio6": 20,
+    "gpio7": 13,
+    "gpio8": 9,
+    "gpio9": 13
+  },
+  "triggers_per_input": 5
+}

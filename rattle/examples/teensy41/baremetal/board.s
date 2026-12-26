@@ -27,9 +27,19 @@ boot_data:
 .section .vectors,"a"
 vectors:
 .word stack_top, reset
+.ifdef GPIO_IRQ
+.rept (14 + GPIO_IRQ)
+.word fault
+.endr
+.word gpio_handler
+.rept (159 - GPIO_IRQ)
+.word fault
+.endr
+.else
 .rept 174
 .word fault
 .endr
+.endif
 
 .equ VTOR,     0xe000ed08
 .equ CCGR0,    0x400fc068
@@ -57,6 +67,9 @@ reset:
     dsb
     isb
 
+.ifdef GPIO_IRQ
+    .include "gpio_irq.s"
+.else
 .ifdef RATTLE_I2S
     .include "i2s.s"
 .else
@@ -135,6 +148,7 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
 .endif
 .endif
 .endif
