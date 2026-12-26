@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// Projection of a physical channel. The adapter samples the clock, vector
+// and device under PRIMASK. A failed readback remains pinned for recovery.
+#[total]
+pub fn timer_model_arm(state: &mut u32, held: u32, ticket: u32, ticks: u32, limit: u32,
+                       users: u32, priority: u32, requested: u32, ready: bool, once: bool) -> u32
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { result ≢ 0 → held ≢ 0 }
+    ensures { result ≢ 0 → ticket ≡ held }
+    ensures { result ≢ 0 → state.old ≡ 0 }
+    ensures { result ≢ 0 → state.new ≢ 0 }
+    ensures { result ≢ 0 → 1 < ticks }
+    ensures { result ≢ 0 → ticks ≤ limit }
+    ensures { result ≢ 0 → users ≢ 0 → priority ≡ requested }
+    ensures { result ≢ 0 → bit_and requested 240 ≡ requested }
+    ensures { result ≢ 0 → ready ≡ true }
+{
+    if !ready { 0 }
+    else if *state != 0 { 0 }
+    else if resource_permit(held, ticket) == 0 { 0 }
+    else if timer_reload(ticks, limit) == 0 { 0 }
+    else if gpio_share(users, priority, requested) == 0 { 0 }
+    else if once { *state = 2; 1 }
+    else { *state = 1; 1 }
+}
+
+#[total]
+pub fn timer_model_irq(state: &mut u32, status: u32, enabled: u32, scope: u32) -> u32
+    ensures { state.old ≡ 0 → result ≡ 0 }
+    ensures { state.old ≡ 3 → result ≡ 0 }
+    ensures { result ≢ 0 → result ≡ bit_and (bit_and status enabled) scope }
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { state.old ≡ 2 → result ≢ 0 → state.new ≡ 3 }
+    ensures { state.old ≡ 1 → state.new ≡ 1 }
+{
+    if *state == 1 || *state == 2 {
+        let hits = timer_hits(status, enabled, scope);
+        *state = timer_next(*state, hits);
+        hits
+    } else { 0 }
+}
+
+#[total]
+pub fn timer_model_stop(state: &mut u32, held: u32, ticket: u32, quiet: bool) -> u32
+    ensures { result ≡ 0 → state.new ≡ state.old }
+    ensures { result ≢ 0 → held ≡ ticket }
+    ensures { result ≢ 0 → quiet ≡ true }
+    ensures { result ≢ 0 → state.new ≡ 0 }
+    ensures { held ≢ 0 → ticket ≡ held → state.old ≢ 0 → quiet ≡ true → result ≡ 1 }
+{
+    if *state == 0 { 0 }
+    else if !quiet { 0 }
+    else if resource_permit(held, ticket) == 0 { 0 }
+    else { *state = 0; 1 }
+}
+
+#[total]
+pub fn timer_model_revoke(state: u32, held: u32, ticket: u32) -> u32
+    ensures { state ≢ 0 → result ≡ held }
+    ensures { held ≢ ticket → result ≡ held }
+    ensures { state ≡ 0 → held ≡ ticket → result ≡ 0 }
+{
+    resource_revoke(held, ticket, timer_release(state))
+}
+
+// Refine state 3 after timer_model_irq and retry a failed one-shot stop.
+// Keep every unread bit, including the original compare. No new shot on retry.
+#[total]
+pub fn timer_model_disarm(state: &mut u32, pending: u32, quiet: bool) -> u32
+    ensures { state.new ≢ 0 }
+    ensures { quiet ≡ false → result ≡ bit_or pending 16 }
+    ensures { quiet ≡ true → state.new ≡ 3 }
+    ensures { quiet ≡ false → state.new ≡ 5 }
+    ensures { quiet ≡ true → result ≡ pending }
+{
+    if quiet { *state = 3; pending }
+    else { *state = 5; pending | 16 }
+}

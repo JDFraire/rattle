@@ -57,9 +57,13 @@ vectors:
 .word fault
 .endr
 .else
+.ifdef RATTLE_TIMERS
+.include "out/timer_vectors.s"
+.else
 .rept 174
 .word fault
 .endr
+.endif
 .endif
 .endif
 .endif
@@ -90,6 +94,9 @@ reset:
     dsb
     isb
 
+.ifdef RATTLE_TIMERS
+    b timer_boot
+.else
 .ifdef RATTLE_DMA
 .ifdef DMA_CACHE
     .include "dma_cache_boot.s"
@@ -189,6 +196,7 @@ low:
     str r5, [r4, #0x88]
     b poll
 
+.endif
 .endif
 .endif
 .endif

@@ -1,0 +1,14 @@
+{
+  "channels": 22,
+  "profiles": 49,
+  "registers": 249,
+  "vectors": 7,
+  "pending_patterns": 84,
+  "ordered_pairs": 2401,
+  "capture_edge_cases": 36,
+  "image_bytes": 13680,
+  "state_bytes": 1996,
+  "observed_stack_bytes": 232,
+  "hex_sha256": "eb185224b1f4140a7880dc394238838503a33f5bcf5c6c947e6a6e6f161a0334",
+  "physical_validation": false
+}

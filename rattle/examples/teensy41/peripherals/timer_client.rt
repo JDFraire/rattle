@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// The boot probe uses only internal counters. Each holds its own ticket.
+pub unsafe fn timer_probe(profile: u32) -> u32 {
+    unsafe {
+        let key = resource_claim(profile);
+        if key == 0 { 0 }
+        else if timer_once(profile, key, 24000, 128) == 1 { key }
+        else {
+            timer_stop(profile, key);
+            resource_release(profile, key);
+            0
+        }
+    }
+}
+
+pub unsafe fn timer_close(profile: u32, key: u32) -> u32 {
+    unsafe {
+        if timer_stop(profile, key) == 1 { resource_release(profile, key) } else { 0 }
+    }
+}

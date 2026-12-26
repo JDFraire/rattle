@@ -57,6 +57,15 @@ resource_release:
     @ Caller has quiesced DMA, IRQ sources and pads before returning the lease.
     profile_enter
     mov r5, r1
+.ifdef TIMER_MANAGED
+    ldr r2, =timer_slots
+    add r2, r2, r0, lsl #5
+    ldr r0, [r2]
+    bl timer_release
+    cmp r0, #0
+    beq profile_denied
+    mov r1, r5
+.endif
 .ifdef DMA_MANAGED
 .ifdef DMA_IRQ
     ldr r7, =dma_listeners

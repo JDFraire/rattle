@@ -9,7 +9,7 @@ ASFLAGS := -mcpu=cortex-m7 -mthumb
 CORE := ../baremetal
 GEN := pac.py native.py gpio_lower.py catalog.py bus.rt policy.rt ../lower.py $(RT) $(LIB)/core.rti $(LIB)/core.rtc
 .PHONY: all index test clean
-all: out/dma_cached.hex out/dma.hex out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/stream44100.hex out/stream48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
+all: out/timers.hex out/dma_cached.hex out/dma.hex out/gpio_shared.hex out/gpio.hex out/gpio_fast.hex out/i2s44100.hex out/i2s48000.hex out/stream44100.hex out/stream48000.hex out/blink.hex out/uart.hex out/enet.hex out/frames.o out/channels.o
 out:
 	mkdir -p out
 index: out/index
@@ -35,6 +35,7 @@ out/uart.elf: out/uart_boot.o out/uart.o out/uart_manager.o $(CORE)/flash.ld
 out/%.hex: out/%.elf
 	$(CROSS)objcopy -O ihex $< $@
 test: all index out/gpio_all.elf
+	python3 timer_test.py
 	python3 pac.py all
 	python3 test.py
 	python3 audio_test.py
@@ -58,6 +59,7 @@ out/enet.elf: out/enet_boot.o out/enet.o out/enet_manager.o $(CORE)/flash.ld
 export LOGIC_SRC ?= $(abspath ../.sdk/upstream)
 export CHECKED ?= $(abspath ../.sdk/proofs)
 prove:
+	python3 timer_proof.py
 	python3 contracts.py
 
 out/frames.o: frames.rt $(GEN) | out/index
@@ -77,6 +79,7 @@ verify: prove test
 	cmp out/gpio.json ../results/gpio.json
 	cmp out/gpio_shared.json ../results/gpio_shared.json
 	cmp out/resources.json ../results/resources.json
+	cmp out/timers.json ../results/timers.json
 
 out/i2s.o: audio_policy.rt i2s.rt $(GEN) | out/index
 	cat audio_policy.rt i2s.rt > out/audio.rt
@@ -165,3 +168,26 @@ dma-compare: out/dma.hex
 .PHONY: dma-equivalence
 dma-equivalence: out/dma_cached.elf out/dma.elf out/i2s44100.elf out/i2s48000.elf out/stream44100.elf out/stream48000.elf
 	python3 dma_equivalence.py
+
+.PHONY: timer-prove
+timer-prove:
+	python3 timer_proof.py
+
+TIMER_GEN := timer_lower.py timers.py timers.s timer_policy.rt timer_client.rt gpio_owner.rt gpio_api.rt dma_lower.py $(RESOURCES) $(CORE)/board.s $(CORE)/flash.ld
+out/timers.elf: $(TIMER_GEN) | out/index
+	python3 timers.py
+	$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -Map=out/timers.map -o $@ out/timer_board.o out/timer.o out/timer_policy.o out/timer_share.o out/timer_resource.o out/timer_client.o
+.PHONY: timer-test
+timer-test: out/timers.hex
+	python3 timer_test.py
+
+.PHONY: timer-equivalence timer-compare
+timer-equivalence: out/timers.elf
+	python3 timer_equivalence.py
+timer-compare: out/timers.hex
+	for opt in O2 O3 Os; do \
+		$(SDK)/tools/arm/bin/arm-none-eabi-g++ -$$opt -mcpu=cortex-m7 -mthumb -fno-exceptions -fno-rtti -c timer_control.cpp -o out/timer_$$opt.o || exit 1; \
+		$(CROSS)ld --gc-sections -T $(CORE)/flash.ld -o out/timer_$$opt.elf out/timer_board.o out/timer.o out/timer_$$opt.o out/timer_share.o out/timer_resource.o out/timer_client.o || exit 1; \
+		$(CROSS)objcopy -O ihex out/timer_$$opt.elf out/timer_$$opt.hex || exit 1; \
+	done
+	python3 timer_compare.py

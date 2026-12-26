@@ -4,7 +4,7 @@
 
 El inventario inicial abarca **117 bloques** del i.MX RT1062. Incluye instancias repetidas, lógica interna y recursos de uso exclusivo de la placa. El [catálogo](peripherals/catalog.py) y las [pruebas](peripherals/test.py) cubren 6 473 registros, 12 057 funciones de acceso y 25 138 campos legibles. La cobertura física de cada driver sigue pendiente.
 
-El [gestor común de recursos](peripherals/RECURSOS.md) admite los 117 bloques como claves. GPIO, LPUART6, ENET y SAI1 lo usan en diagnósticos nativos. LPSPI4 y LPI2C1 tienen perfiles de reserva. El resto requiere declarar sus dependencias y verificar su integración antes de dar por cubierto el arbitraje.
+El [gestor común de recursos](peripherals/RECURSOS.md) admite los 117 bloques como claves. GPIO, LPUART6, ENET, SAI1, eDMA, PIT, GPT y QuadTimer lo usan en diagnósticos nativos. LPSPI4 y LPI2C1 tienen perfiles de reserva. El resto requiere declarar sus dependencias y verificar su integración antes de dar por cubierto el arbitraje.
 
 ## Cómo leer las tablas
 
@@ -32,12 +32,12 @@ Las tablas asignan cada bloque del CSV a una sola fila. Mantener los ID al actua
 | IO06 | ADC_ETC | Registros | Disparo de conversiones | Sincronizar ADC con PWM y DMA. Medir desfase y pérdidas |
 | IO07 | CMP1, CMP2, CMP3, CMP4 | Registros | Comparadores analógicos | Probar umbral, histéresis y evento por cruce |
 | IO08 | PWM1, PWM2, PWM3, PWM4 | Registros | FlexPWM | Cubrir junto con QuadTimer los 35 pines PWM. Medir frecuencia, ciclo útil y tiempo muerto |
-| IO09 | TMR1, TMR2, TMR3, TMR4 | Registros | QuadTimer | Verificar captura de entrada, comparación de salida y desbordamiento |
+| IO09 | TMR1, TMR2, TMR3, TMR4 | Prototipo | [16 contadores, captura, comparación y PWM](peripherals/TIMERS.md) | T08. Medir flancos y marcador de límite por ERR050144 |
 | IO10 | ENC1, ENC2, ENC3, ENC4 | Registros | Encoders en cuadratura | Generar A/B e índice. Comprobar sentido, posición y filtrado |
 | IO11 | FLEXIO1, FLEXIO2, FLEXIO3 | Registros | Interfaces programables | Reservar temporizadores y desplazadores. Comprobar una transmisión y recepción |
 | IO12 | XBARA1, XBARB2, XBARB3, AOI1, AOI2 | Registros | Rutas internas y lógica combinacional | Probar una ruta de disparo y rechazar asignaciones incompatibles |
-| IO13 | GPT1 | Prototipo | [Contador de 1 kHz para Blink](peripherals/blink_io.rt) | T01. Verificar periodo, deriva, desbordamiento y reinicio |
-| IO14 | GPT2, PIT | Registros | Temporizadores generales y periódicos | Probar alarmas simultáneas, cancelación y latencia de IRQ |
+| IO13 | GPT1 | Prototipo | [Blink](peripherals/blink_io.rt) y [alarma y comparación](peripherals/TIMERS.md) | T01 y T08. Verificar periodo, deriva, desbordamiento y reinicio |
+| IO14 | GPT2, PIT | Prototipo | [Alarmas, captura GPT2 y arbitraje PIT](peripherals/TIMERS.md) | T08. Medir simultaneidad, cancelación y latencia de IRQ |
 
 ## Comunicaciones, almacenamiento y audio
 

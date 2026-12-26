@@ -21,4 +21,11 @@ unsafe extern "C" {
     fn dma_stream(profile: u32, ticket: u32, channel: u32) -> u32;
     fn dma_take(profile: u32, ticket: u32, channel: u32) -> u32;
     fn dma_submit(profile: u32, ticket: u32, channel: u32, address: u32) -> u32;
+    fn timer_start(profile: u32, key: u32, value: u32, priority: u32) -> u32;
+    fn timer_once(profile: u32, key: u32, ticks: u32, priority: u32) -> u32;
+    fn timer_pwm(profile: u32, key: u32, low: u32, high: u32) -> u32;
+    fn timer_stop(profile: u32, key: u32) -> u32;
+    fn timer_events(profile: u32, key: u32) -> u32;
+    fn timer_count(profile: u32, key: u32) -> u32;
+    fn timer_capture(profile: u32, key: u32) -> u32;
 }

@@ -21,6 +21,7 @@ class Profile:
     pads: tuple = ()
     uses: tuple = ()
     requests: tuple = ()
+    timers: tuple = ()
 
 
 def board(diagnostic=None):
@@ -88,6 +89,12 @@ def inventory(regs, blocks, routes, profiles, shared=False):
         if pads:
             users.update(('IOMUXC', 'IOMUXC_GPR'))
             clocks.update(('iomuxc', 'iomuxcgpr'))
+        for block, channel in p.timers:
+            require(block in ('PIT','TMR1','TMR2','TMR3','TMR4') and block in p.uses
+                    and type(channel) is int and channel in range(4), 'timer channel')
+            key = f'timer:{block}:{channel}'
+            require(key not in exclusive, 'duplicate timer')
+            exclusive.add(key)
         if p.dma:
             users.update(('DMA0', 'DMAMUX'))
             clocks.add('dma')

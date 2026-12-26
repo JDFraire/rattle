@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+// Zero is reserved for invalid settings. Counter length includes count zero.
+#[total]
+pub fn timer_reload(ticks: u32, limit: u32) -> u32
+    ensures { ticks ≤ 1 → result ≡ 0 }
+    ensures { limit < ticks → result ≡ 0 }
+    ensures { 1 < ticks → ticks ≤ limit → result + 1 ≡ ticks }
+    ensures { result ≢ 0 → result < limit }
+{
+    if ticks > limit { 0 } else if ticks > 1 { ticks - 1 } else { 0 }
+}
+
+#[total]
+pub fn timer_edge(edge: u32) -> u32
+    ensures { edge ≤ 3 → result ≡ edge }
+    ensures { 3 < edge → result ≡ 0 }
+{
+    if edge > 3 { 0 } else { edge }
+}
+
+#[total]
+pub fn timer_hits(status: u32, enabled: u32, scope: u32) -> u32
+    ensures { result ≡ bit_and (bit_and status enabled) scope }
+    ensures { scope ≡ 0 → result ≡ 0 }
+    ensures { enabled ≡ 0 → result ≡ 0 }
+{
+    (status & enabled) & scope
+}
+
+// Only overlapping, unread events set the overrun indication.
+#[total]
+pub fn timer_merge(pending: u32, hits: u32) -> u32
+    ensures { bit_and pending hits ≡ 0 → result ≡ bit_or pending hits }
+    ensures { bit_and pending hits ≢ 0 → result ≡ bit_or (bit_or pending hits) 8 }
+{
+    if (pending & hits) != 0 { (pending | hits) | 8 } else { pending | hits }
+}
+
+// One shot is still leased after firing. Only stop may unblock release.
+#[total]
+pub fn timer_next(armed: u32, hits: u32) -> u32
+    ensures { hits ≡ 0 → result ≡ armed }
+    ensures { armed ≡ 2 → hits ≢ 0 → result ≡ 3 }
+    ensures { armed ≢ 2 → result ≡ armed }
+{
+    if armed != 2 { armed } else if hits == 0 { armed } else { 3 }
+}
+
+#[total]
+pub fn timer_release(state: u32) -> u32
+    ensures { state ≡ 0 → result ≡ 1 }
+    ensures { state ≢ 0 → result ≡ 0 }
+{
+    if state == 0 { 1 } else { 0 }
+}

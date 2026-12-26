@@ -38,7 +38,7 @@ def reference(parsed, inputs):
             if op == "bin":
                 code, l, r = rest
                 a, b = get(l), get(r)
-                env[dst] = {10: a & b, 11: a | b, 21: a == b, 22: a != b, 25: z.UGT(a, b)}[code]
+                env[dst] = {1: a - b, 10: a & b, 11: a | b, 21: a == b, 22: a != b, 25: z.UGT(a, b)}[code]
             elif op == "copy":
                 env[dst] = get(rest[0])
             else:
@@ -68,12 +68,14 @@ def machine(code, start, inputs):
         if op == "bx":
             require(args == ["lr"] and not conditional, "return")
             return r["r0"]
-        if op in ("cbz", "bne", "beq", "bhi", "bpl"):
+        if op in ("cbz", "bne", "beq", "bhi", "bls", "bpl"):
             require(not conditional, "branch in IT")
             if op == "cbz":
                 test = value(dst) == 0
             elif op == "bpl":
                 test = z.Not(negative)
+            elif op == "bls":
+                test = z.Or(z.Not(carry), zero)
             elif op == "bhi":
                 test = z.And(carry, z.Not(zero))
             else:
@@ -117,6 +119,8 @@ def machine(code, start, inputs):
                 out = z.LShR(value(args[1]), a) & ((word(1) << b) - 1)
             elif op == "lsls":
                 out = a << b
+            elif op == "subs":
+                out = a - b
             elif op == "rsbs":
                 out = b - a
                 carry = z.UGE(b, a)

@@ -21,6 +21,7 @@
 | T05 | Completar las transacciones SPI e I²C y la adquisición ADC | Dispositivo de referencia, transferencia correcta, fallo inducido y reinicio sin perder otros recursos |
 | T06 | Completar el arbitraje en los demás drivers y medir secciones críticas | Conflicto de pin o DMA rechazado, prioridades de IRQ, tiempo máximo de espera y liberación verificables |
 | T07 | Ejercitar [eDMA y DMAMUX](peripherals/DMA.md) en placa | Confirmar copia íntegra, desconexión, cancelación selectiva, dos canales por IRQ y latencia bajo carga |
+| T08 | Validar [temporizadores](peripherals/TIMERS.md) en placa con analizador y DWT | Periodo, jitter, captura, PWM, latencia de los siete vectores y disparo único bajo carga |
 
 Estas pruebas son independientes. Consultar las [instrucciones de cableado](peripherals/README.md) antes de cargar cada HEX. Retirar el puente I²S al cambiar de prueba. Una carga reemplaza la aplicación instalada.
 
@@ -60,6 +61,11 @@ Los números de versión sirven para organizar el trabajo. Las casillas marcadas
 - [x] D05B. Comprobar equivalencia MIR–Thumb de las diez políticas puras en las imágenes que las enlazan. Ver [alcance y límites](peripherals/DMA.md).
 - [ ] D05C. T07 en placa. Medir coherencia con caché activa, errores y latencia de IRQ, PIT, caudal, jitter y margen de reposición. Validar ADC, UART y SPI con dispositivos reales.
 - [ ] D06. Extender la prueba al adaptador MMIO y la intercalación de peticiones de bus e interrupciones. Las pruebas actuales inyectan carreras concretas.
+
+- [x] TM01. [PIT, GPT y QuadTimer](peripherals/TIMERS.md) con reserva por contador, 49 perfiles, siete vectores y recuperación de fallos. [Evidencia emulada](results/timers.json).
+- [x] TM02. Demostrar seis políticas y cinco transiciones de estado, rechazar seis mutaciones y comprobar la equivalencia MIR–Thumb de las decisiones puras. [Control C++](results/timer_compare.json).
+- [ ] TM03. Probar la correspondencia del adaptador MMIO con el modelo y la composición con GPIO y DMA. Extender la captura DMA de TMR, el encadenamiento PIT y los divisores.
+- [ ] TM04. Ejecutar T08 y comparar en placa con Teensyduino. Mantener abierto el cierre de IO09, IO13 e IO14 hasta completar los doce criterios.
 
 ### v0.3 · Garantías de hardware y concurrencia
 

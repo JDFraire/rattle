@@ -1,0 +1,76 @@
+{
+  "decisions": {
+    "timer_reload": {
+      "cases": 169,
+      "wins": 0,
+      "bytes": 16,
+      "cpp_bytes": 16,
+      "max_delta": 0
+    },
+    "timer_edge": {
+      "cases": 13,
+      "wins": 0,
+      "bytes": 8,
+      "cpp_bytes": 8,
+      "max_delta": 0
+    },
+    "timer_hits": {
+      "cases": 2197,
+      "wins": 0,
+      "bytes": 6,
+      "cpp_bytes": 6,
+      "max_delta": 0
+    },
+    "timer_merge": {
+      "cases": 256,
+      "wins": 256,
+      "bytes": 12,
+      "cpp_bytes": 18,
+      "max_delta": -1
+    },
+    "timer_next": {
+      "cases": 169,
+      "wins": 0,
+      "bytes": 10,
+      "cpp_bytes": 10,
+      "max_delta": 0
+    },
+    "timer_release": {
+      "cases": 13,
+      "wins": 0,
+      "bytes": 6,
+      "cpp_bytes": 8,
+      "max_delta": 0
+    }
+  },
+  "lifecycle": {
+    "pit": {
+      "rattle": 904,
+      "cpp_best": 906
+    },
+    "gpt": {
+      "rattle": 1085,
+      "cpp_best": 1087
+    },
+    "quad": {
+      "rattle": 1021,
+      "cpp_best": 1023
+    },
+    "pit_once": {
+      "rattle": 918,
+      "cpp_best": 920
+    },
+    "capture": {
+      "rattle": 1170,
+      "cpp_best": 1172
+    },
+    "pwm": {
+      "rattle": 1187,
+      "cpp_best": 1189
+    },
+    "invalid": {
+      "rattle": 500,
+      "cpp_best": 500
+    }
+  }
+}

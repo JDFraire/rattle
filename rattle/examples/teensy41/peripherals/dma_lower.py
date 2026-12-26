@@ -177,10 +177,10 @@ TREES = {
 }
 
 
-def specialize(name, fn, fallback):
-    if name not in TREES:
+def specialize(name, fn, fallback, trees=TREES):
+    if name not in trees:
         return fallback
-    count, expected, code = TREES[name]
+    count, expected, code = trees[name]
     params, ret, _, body = fn
     if params != ["word"] * count or ret != "word" or body[-1] != ("return", ("local", count)):
         return fallback
@@ -197,7 +197,7 @@ def specialize(name, fn, fallback):
             if op == "if" and i == len(seq) - 1:
                 return ("if", arg(dst), *(expression(branch, env.copy()) for branch in args))
             if op == "bin":
-                symbol = {10: "&", 11: "|", 21: "==", 22: "!=", 25: ">"}[args[0]]
+                symbol = {1: "-", 10: "&", 11: "|", 21: "==", 22: "!=", 25: ">"}[args[0]]
                 env[dst] = (symbol, arg(args[1]), arg(args[2]))
             elif op == "copy":
                 env[dst] = arg(args[0])
